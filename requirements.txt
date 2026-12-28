@@ -5,3 +5,6 @@ opencv-python-headless
 scikit-learn
 joblib
 Pillow
+fastapi
+uvicorn
+python-multipart
