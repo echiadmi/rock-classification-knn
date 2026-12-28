@@ -6,19 +6,19 @@ import joblib
 import os
 from PIL import Image
 
-# =========================
+# =====================================
 # PAGE CONFIGURATION
-# =========================
+# =====================================
 
 st.set_page_config(
-    page_title="GMH | Rock Classification",
+    page_title="Abdeljalil & Walid RockClass | GMH",
     page_icon="🪨",
     layout="wide"
 )
 
-# =========================
-# LOAD MODEL AND SCALER
-# =========================
+# =====================================
+# LOAD TRAINED MODEL AND SCALER
+# =====================================
 
 @st.cache_resource
 def load_models():
@@ -29,37 +29,49 @@ def load_models():
 try:
     model, scaler = load_models()
 except Exception as e:
-    st.error("Unable to load the classification model.")
+    st.error("Error loading the model or scaler.")
     st.stop()
 
-# =========================
-# CUSTOM DESIGN
-# =========================
+# =====================================
+# CUSTOM CSS DESIGN
+# =====================================
 
 st.markdown("""
 <style>
+
 .stApp {
     background-color: #ffffff;
     color: #111111;
 }
 
 header {
-    background-color: transparent;
+    background: transparent;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
 }
 
 .hero {
-    background: linear-gradient(135deg, #111111, #333333);
-    padding: 65px 25px;
+    background: linear-gradient(135deg, #080808, #383838);
+    padding: 75px 25px;
     border-radius: 18px;
     text-align: center;
-    color: white;
-    margin-top: 20px;
+    margin-top: 25px;
     margin-bottom: 35px;
 }
 
+.hero-tag {
+    color: #cccccc;
+    font-size: 12px;
+    letter-spacing: 3px;
+    margin-bottom: 20px;
+}
+
 .hero h1 {
-    color: white;
-    font-size: 42px;
+    color: #ffffff;
+    font-size: 43px;
     font-weight: 800;
     letter-spacing: 2px;
 }
@@ -70,34 +82,54 @@ header {
     line-height: 1.8;
 }
 
-.tag {
-    color: #cccccc;
-    letter-spacing: 3px;
-    font-size: 12px;
+.hero-line {
+    width: 65px;
+    height: 3px;
+    background: white;
+    margin: 25px auto;
 }
 
 .section-title {
     text-align: center;
-    font-size: 27px;
-    font-weight: bold;
+    font-size: 28px;
+    font-weight: 800;
     color: #111111;
-    margin-top: 25px;
+    margin-top: 35px;
 }
 
-.subtitle {
+.section-subtitle {
     text-align: center;
     color: #777777;
-    margin-bottom: 25px;
+    margin-bottom: 30px;
+}
+
+.rock-card {
+    border: 1px solid #dddddd;
+    padding: 25px 15px;
+    border-radius: 12px;
+    text-align: center;
+    background: #fafafa;
+    min-height: 145px;
+}
+
+.rock-card h3 {
+    color: #111111;
+    font-size: 19px;
+}
+
+.rock-card p {
+    color: #777777;
+    font-size: 14px;
 }
 
 div.stButton > button {
     background-color: #111111;
     color: white;
     border: 1px solid #111111;
-    border-radius: 8px;
+    border-radius: 9px;
+    width: 100%;
     padding: 12px;
     font-weight: bold;
-    width: 100%;
 }
 
 div.stButton > button:hover {
@@ -117,151 +149,177 @@ div.stButton > button:hover {
 
 .footer {
     text-align: center;
-    color: #888888;
     border-top: 1px solid #eeeeee;
-    padding: 25px;
     margin-top: 60px;
+    padding: 30px;
+    color: #777777;
 }
+
+.footer h3 {
+    color: #111111;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
-# =========================
-# HEADER AND LOGO
-# =========================
+# =====================================
+# HEADER
+# =====================================
 
-col1, col2 = st.columns([1, 4])
+logo_col, title_col = st.columns([1, 4])
 
-with col1:
+with logo_col:
     if os.path.exists("logo_ecole.webp"):
-        st.image("logo_ecole.webp", width=125)
+        st.image("logo_ecole.webp", width=130)
 
-with col2:
+with title_col:
     st.markdown("""
-    <h2 style="margin-top:25px; color:#111;">
-        GMH
-    </h2>
-    <p style="color:#777;">ROCK CLASSIFICATION PROJECT</p>
+    <div style="padding-top:15px;">
+        <h2 style="color:#111111;">GMH</h2>
+        <p style="color:#777777; letter-spacing:2px;">
+            GEOLOGY • MINING • HYDROGEOLOGY
+        </p>
+    </div>
     """, unsafe_allow_html=True)
 
 st.divider()
 
-# =========================
+# =====================================
 # LANDING PAGE
-# =========================
+# =====================================
 
 st.markdown("""
 <div class="hero">
-    <div class="tag">GMH • ARTIFICIAL INTELLIGENCE</div>
-    <h1>DISCOVER THE WORLD OF ROCKS</h1>
+
+    <div class="hero-tag">
+        GMH • ARTIFICIAL INTELLIGENCE PROJECT
+    </div>
+
+    <h1>ABDELJALIL & WALID ROCKCLASS</h1>
+
+    <div class="hero-line"></div>
+
     <p>
-        Every rock has a story. Let AI reveal it.<br>
-        Explore the geological identity of rocks
-        using our intelligent KNN classification system.
+        Every rock has a story. Let Artificial Intelligence reveal it.
+        <br>
+        Discover the geological identity of rocks using our
+        intelligent K-Nearest Neighbors classification system.
     </p>
+
 </div>
 """, unsafe_allow_html=True)
 
-# =========================
-# ROCK TYPES
-# =========================
+# =====================================
+# ROCK CLASSIFICATION CATEGORIES
+# =====================================
 
-st.markdown(
-    '<div class="section-title">EXPLORE ROCK CLASSIFICATION</div>',
-    unsafe_allow_html=True
-)
+st.markdown("""
+<div class="section-title">
+    EXPLORE ROCK CLASSIFICATION
+</div>
 
-st.markdown(
-    '<div class="subtitle">Three major geological rock categories</div>',
-    unsafe_allow_html=True
-)
+<div class="section-subtitle">
+    Discover the three major geological rock categories.
+</div>
+""", unsafe_allow_html=True)
 
-c1, c2, c3 = st.columns(3)
+col1, col2, col3 = st.columns(3)
 
-with c1:
+with col1:
     st.markdown("""
-    <div style="border:1px solid #dddddd; padding:20px;
-    border-radius:12px; text-align:center;">
+    <div class="rock-card">
         <h3>IGNEOUS</h3>
-        <p style="color:#777;">Formed from cooled magma or lava.</p>
+        <p>Formed from cooled magma or lava.</p>
     </div>
     """, unsafe_allow_html=True)
 
-with c2:
+with col2:
     st.markdown("""
-    <div style="border:1px solid #dddddd; padding:20px;
-    border-radius:12px; text-align:center;">
+    <div class="rock-card">
         <h3>METAMORPHIC</h3>
-        <p style="color:#777;">Transformed by heat and pressure.</p>
+        <p>Transformed by heat and pressure.</p>
     </div>
     """, unsafe_allow_html=True)
 
-with c3:
+with col3:
     st.markdown("""
-    <div style="border:1px solid #dddddd; padding:20px;
-    border-radius:12px; text-align:center;">
+    <div class="rock-card">
         <h3>SEDIMENTARY</h3>
-        <p style="color:#777;">Formed through accumulated sediments.</p>
+        <p>Formed through accumulated sediments.</p>
     </div>
     """, unsafe_allow_html=True)
 
-# =========================
-# IMAGE UPLOAD
-# =========================
+# =====================================
+# IMAGE UPLOAD SECTION
+# =====================================
 
 st.markdown("---")
 
-st.markdown(
-    '<div class="section-title">IDENTIFY YOUR ROCK</div>',
-    unsafe_allow_html=True
-)
+st.markdown("""
+<div class="section-title">
+    IDENTIFY YOUR ROCK
+</div>
 
-st.markdown(
-    '<div class="subtitle">Upload a rock image to discover its geological classification.</div>',
-    unsafe_allow_html=True
-)
+<div class="section-subtitle">
+    Upload a clear rock image to discover its geological classification.
+</div>
+""", unsafe_allow_html=True)
 
 uploaded_file = st.file_uploader(
-    "Choose a rock image",
+    "Upload your rock image",
     type=["jpg", "jpeg", "png"],
-    help="Supported formats: JPG, JPEG, PNG"
+    help="Supported formats: JPG, JPEG and PNG."
 )
+
+# =====================================
+# IMAGE PROCESSING AND PREDICTION
+# =====================================
 
 if uploaded_file is not None:
 
     image = Image.open(uploaded_file).convert("RGB")
 
-    left, right = st.columns([1, 1])
+    image_col, result_col = st.columns([1, 1])
 
-    with left:
+    with image_col:
         st.image(
             image,
-            caption="Your uploaded rock image",
+            caption="Uploaded Rock Image",
             use_container_width=True
         )
 
-    with right:
+    with result_col:
+
         st.markdown("### Ready for analysis?")
-        st.write("Click the button below to identify your rock.")
+        st.write(
+            "Our KNN model will analyze the visual features "
+            "of your rock image."
+        )
 
         if st.button("CLASSIFY ROCK"):
 
-            with st.spinner("Analyzing rock image..."):
+            with st.spinner("Analyzing your rock..."):
 
-                # Convert image to OpenCV format
+                # Convert RGB image to BGR
                 image_array = np.array(image)
                 image_bgr = cv2.cvtColor(
                     image_array,
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Extract the same features used during training
-                resized = cv2.resize(image_bgr, (128, 128))
+                # Resize image
+                resized = cv2.resize(
+                    image_bgr,
+                    (128, 128)
+                )
 
+                # Convert to HSV
                 hsv = cv2.cvtColor(
                     resized,
                     cv2.COLOR_BGR2HSV
                 )
 
+                # Extract color histogram
                 hist = cv2.calcHist(
                     [hsv],
                     [0, 1, 2],
@@ -275,35 +333,55 @@ if uploaded_file is not None:
                     hist
                 ).flatten()
 
+                # Scale features
                 features = hist.reshape(1, -1)
-
-                # Scale and predict
                 scaled_features = scaler.transform(features)
+
+                # KNN prediction
                 prediction = model.predict(scaled_features)[0]
 
             st.markdown(f"""
             <div class="result-box">
+
                 <p style="color:#cccccc; letter-spacing:2px;">
-                    PREDICTED ROCK TYPE
+                    CLASSIFICATION RESULT
                 </p>
+
                 <h1 style="color:white; font-size:35px;">
                     {prediction}
                 </h1>
+
                 <p style="color:#cccccc;">
-                    Classification completed successfully
+                    Rock classification completed successfully.
                 </p>
+
             </div>
             """, unsafe_allow_html=True)
 
-# =========================
+# =====================================
 # FOOTER
-# =========================
+# =====================================
 
 st.markdown("""
 <div class="footer">
-    <h3 style="color:#222;">GMH</h3>
-    <p>Rock Classification Using K-Nearest Neighbors (KNN)</p>
-    <p>Abdeljalil Echiadmi & Walid Et-Tatta</p>
-    <p>Academic Project • Geological Classification</p>
+
+    <h3>GMH</h3>
+
+    <p>
+        Abdeljalil & Walid RockClass
+    </p>
+
+    <p>
+        Rock Classification Using K-Nearest Neighbors (KNN)
+    </p>
+
+    <p>
+        Developed by Abdeljalil Echiadmi & Walid Et-Tatta
+    </p>
+
+    <p style="font-size:12px;">
+        Academic Project • GMH
+    </p>
+
 </div>
 """, unsafe_allow_html=True)
