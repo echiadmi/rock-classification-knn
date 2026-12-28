@@ -5,48 +5,153 @@ import numpy as np
 import joblib
 from PIL import Image
 
-# Load trained model and scaler
-knn_model = joblib.load("knn_model.pkl")
-scaler = joblib.load("scaler.pkl")
-
 st.set_page_config(
-    page_title="Rock Classification",
-    page_icon="🪨"
+    page_title="GMH | Rock Classification",
+    page_icon="🪨",
+    layout="wide"
 )
 
-st.title("🪨 Rock Classification System")
-st.write("Upload an image to identify the type of rock.")
+# Black & white design
+st.markdown("""
+<style>
+.stApp {
+    background: #ffffff;
+    color: #111111;
+}
+header {visibility: hidden;}
+.block-container {
+    padding-top: 1.5rem;
+    max-width: 1150px;
+}
+.hero {
+    background: #111111;
+    color: white;
+    padding: 35px 25px;
+    border-radius: 18px;
+    text-align: center;
+}
+.hero h1 {
+    color: white;
+    font-size: 42px;
+    letter-spacing: 3px;
+}
+.hero p {color: #dddddd;}
+.section {
+    border: 1px solid #222222;
+    border-radius: 15px;
+    padding: 22px;
+    background: white;
+}
+.rock-card {
+    border: 1px solid #cccccc;
+    border-radius: 12px;
+    padding: 15px;
+    text-align: center;
+}
+.rock-card h4 {color: #111111;}
+footer {visibility: hidden;}
+.stButton button {
+    background: #111111;
+    color: white;
+    border-radius: 10px;
+    border: 1px solid black;
+    width: 100%;
+    height: 48px;
+    font-weight: bold;
+}
+.stButton button:hover {
+    background: #444444;
+    color: white;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# Load trained model
+@st.cache_resource
+def load_models():
+    model = joblib.load("knn_model.pkl")
+    scaler = joblib.load("scaler.pkl")
+    return model, scaler
+
+try:
+    knn_model, scaler = load_models()
+except Exception as e:
+    st.error("Unable to load the trained model. Check model files.")
+    st.stop()
+
+# Header
+st.markdown("""
+<div class="hero">
+    <h2>GMH</h2>
+    <h1>ROCK CLASSIFICATION</h1>
+    <p>Artificial Intelligence • Machine Learning • KNN Algorithm</p>
+    <p>Discover and identify different types of rocks</p>
+</div>
+""", unsafe_allow_html=True)
+
+st.write("")
+
+# Rock types
+st.markdown("### THREE MAIN TYPES OF ROCKS")
+c1, c2, c3 = st.columns(3)
+
+with c1:
+    st.markdown('<div class="rock-card"><h4>IGNEOUS</h4><p>Formed from cooled magma or lava.</p></div>', unsafe_allow_html=True)
+with c2:
+    st.markdown('<div class="rock-card"><h4>METAMORPHIC</h4><p>Changed by heat and pressure.</p></div>', unsafe_allow_html=True)
+with c3:
+    st.markdown('<div class="rock-card"><h4>SEDIMENTARY</h4><p>Formed from accumulated sediments.</p></div>', unsafe_allow_html=True)
+
+st.write("")
+st.markdown("### ROCK IDENTIFICATION")
+st.write("Upload an image of a rock and let our KNN model predict its type.")
 
 uploaded_file = st.file_uploader(
     "Choose a rock image",
     type=["jpg", "jpeg", "png"]
 )
 
-if uploaded_file is not None:
+if uploaded_file:
     image = Image.open(uploaded_file).convert("RGB")
-    st.image(image, caption="Uploaded Rock Image", use_container_width=True)
 
-    if st.button("Classify Rock"):
-        with st.spinner("Analyzing image..."):
+    left, right = st.columns([1, 1])
 
-            img = np.array(image)
-            img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
-            img = cv2.resize(img, (128, 128))
+    with left:
+        st.image(image, caption="Your Rock Image", use_container_width=True)
 
-            hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    with right:
+        st.markdown("#### CLASSIFICATION")
+        if st.button("CLASSIFY ROCK"):
+            with st.spinner("Analyzing rock image..."):
+                img = np.array(image)
+                img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+                img = cv2.resize(img, (128, 128))
 
-            hist = cv2.calcHist(
-                [hsv], [0, 1, 2], None,
-                [8, 8, 8],
-                [0, 180, 0, 256, 0, 256]
-            )
+                hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
 
-            hist = cv2.normalize(hist, hist).flatten()
+                hist = cv2.calcHist(
+                    [hsv], [0, 1, 2], None,
+                    [8, 8, 8],
+                    [0, 180, 0, 256, 0, 256]
+                )
 
-            features = hist.reshape(1, -1)
-            features_scaled = scaler.transform(features)
+                hist = cv2.normalize(hist, hist).flatten()
+                features = hist.reshape(1, -1)
+                features_scaled = scaler.transform(features)
 
-            prediction = knn_model.predict(features_scaled)[0]
+                prediction = knn_model.predict(features_scaled)[0]
 
-        st.success("Classification completed!")
-        st.subheader(f"Predicted Rock Type: {prediction}")
+            st.success("Classification completed!")
+            st.markdown(f"## {prediction.upper()}")
+            st.write("Prediction by K-Nearest Neighbors (KNN).")
+
+# Footer
+st.markdown("---")
+st.markdown("""
+<div style="text-align:center; padding:15px;">
+    <h3>GMH</h3>
+    <p><b>Academic Project</b></p>
+    <p>Realized by: Abdeljalil Echiadmi &amp; Walid Et-Tatta</p>
+    <p>Rock Classification using KNN Algorithm</p>
+</div>
+""", unsafe_allow_html=True)
