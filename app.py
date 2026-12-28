@@ -11,7 +11,7 @@ from PIL import Image
 # =====================================
 
 st.set_page_config(
-    page_title="Abdeljalil & Walid RockClass | GMH",
+    page_title="GMH | Rock Classification",
     page_icon="🪨",
     layout="wide"
 )
@@ -195,7 +195,7 @@ st.markdown("""
         GMH • ARTIFICIAL INTELLIGENCE PROJECT
     </div>
 
-    <h1>ABDELJALIL & WALID ROCKCLASS</h1>
+    <h1>ROCK CLASSIFICATION</h1>
 
     <div class="hero-line"></div>
 
@@ -300,26 +300,22 @@ if uploaded_file is not None:
 
             with st.spinner("Analyzing your rock..."):
 
-                # Convert RGB image to BGR
                 image_array = np.array(image)
                 image_bgr = cv2.cvtColor(
                     image_array,
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Resize image
                 resized = cv2.resize(
                     image_bgr,
                     (128, 128)
                 )
 
-                # Convert to HSV
                 hsv = cv2.cvtColor(
                     resized,
                     cv2.COLOR_BGR2HSV
                 )
 
-                # Extract color histogram
                 hist = cv2.calcHist(
                     [hsv],
                     [0, 1, 2],
@@ -333,11 +329,9 @@ if uploaded_file is not None:
                     hist
                 ).flatten()
 
-                # Scale features
                 features = hist.reshape(1, -1)
                 scaled_features = scaler.transform(features)
 
-                # KNN prediction
                 prediction = model.predict(scaled_features)[0]
 
             st.markdown(f"""
@@ -368,18 +362,10 @@ st.markdown("""
     <h3>GMH</h3>
 
     <p>
-        Abdeljalil & Walid RockClass
-    </p>
-
-    <p>
         Rock Classification Using K-Nearest Neighbors (KNN)
     </p>
 
     <p>
-        Developed by Abdeljalil Echiadmi & Walid Et-Tatta
-    </p>
-
-    <p style="font-size:12px;">
         Academic Project • GMH
     </p>
 
