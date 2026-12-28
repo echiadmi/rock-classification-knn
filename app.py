@@ -11,13 +11,13 @@ from PIL import Image
 # =====================================
 
 st.set_page_config(
-    page_title="GMH | Rock Classification",
+    page_title="GMH | Rock Identification",
     page_icon="🪨",
     layout="wide"
 )
 
 # =====================================
-# LOAD TRAINED MODEL AND SCALER
+# LOAD MODEL AND SCALER
 # =====================================
 
 @st.cache_resource
@@ -28,12 +28,12 @@ def load_models():
 
 try:
     model, scaler = load_models()
-except Exception as e:
-    st.error("Error loading the model or scaler.")
+except Exception:
+    st.error("Unable to load the model or scaler. Check your files.")
     st.stop()
 
 # =====================================
-# CUSTOM CSS DESIGN
+# CUSTOM CSS
 # =====================================
 
 st.markdown("""
@@ -51,11 +51,12 @@ header {
 .block-container {
     padding-top: 2rem;
     padding-bottom: 2rem;
+    max-width: 1200px;
 }
 
 .hero {
     background: linear-gradient(135deg, #080808, #383838);
-    padding: 75px 25px;
+    padding: 65px 25px;
     border-radius: 18px;
     text-align: center;
     margin-top: 25px;
@@ -74,6 +75,7 @@ header {
     font-size: 43px;
     font-weight: 800;
     letter-spacing: 2px;
+    margin-bottom: 15px;
 }
 
 .hero p {
@@ -87,6 +89,7 @@ header {
     height: 3px;
     background: white;
     margin: 25px auto;
+    border-radius: 5px;
 }
 
 .section-title {
@@ -195,15 +198,15 @@ st.markdown("""
         GMH • ARTIFICIAL INTELLIGENCE PROJECT
     </div>
 
-    <h1>ROCK CLASSIFICATION</h1>
+    <h1>DISCOVER THE WORLD OF ROCKS</h1>
 
     <div class="hero-line"></div>
 
     <p>
-        Every rock has a story. Let Artificial Intelligence reveal it.
+        Every rock has a story. Let AI reveal it.
         <br>
-        Discover the geological identity of rocks using our
-        intelligent K-Nearest Neighbors classification system.
+        Upload a rock image and explore its geological identity
+        with our intelligent KNN classification system.
     </p>
 
 </div>
@@ -268,7 +271,7 @@ st.markdown("""
 uploaded_file = st.file_uploader(
     "Upload your rock image",
     type=["jpg", "jpeg", "png"],
-    help="Supported formats: JPG, JPEG and PNG."
+    help="Maximum file size: 200 MB. Supported formats: JPG, PNG."
 )
 
 # =====================================
@@ -277,80 +280,90 @@ uploaded_file = st.file_uploader(
 
 if uploaded_file is not None:
 
-    image = Image.open(uploaded_file).convert("RGB")
+    try:
+        image = Image.open(uploaded_file).convert("RGB")
 
-    image_col, result_col = st.columns([1, 1])
+        image_col, result_col = st.columns([1, 1])
 
-    with image_col:
-        st.image(
-            image,
-            caption="Uploaded Rock Image",
-            use_container_width=True
-        )
+        with image_col:
+            st.image(
+                image,
+                caption="Uploaded Rock Image",
+                use_container_width=True
+            )
 
-    with result_col:
+        with result_col:
+            st.markdown("### Ready for analysis?")
+            st.write(
+                "Our KNN model will analyze the visual features "
+                "of your rock image."
+            )
 
-        st.markdown("### Ready for analysis?")
-        st.write(
-            "Our KNN model will analyze the visual features "
-            "of your rock image."
-        )
+            if st.button("CLASSIFY ROCK"):
 
-        if st.button("CLASSIFY ROCK"):
+                with st.spinner("Analyzing your rock..."):
 
-            with st.spinner("Analyzing your rock..."):
+                    # Convert RGB to BGR
+                    image_array = np.array(image)
+                    image_bgr = cv2.cvtColor(
+                        image_array,
+                        cv2.COLOR_RGB2BGR
+                    )
 
-                image_array = np.array(image)
-                image_bgr = cv2.cvtColor(
-                    image_array,
-                    cv2.COLOR_RGB2BGR
-                )
+                    # Resize image
+                    resized = cv2.resize(
+                        image_bgr,
+                        (128, 128)
+                    )
 
-                resized = cv2.resize(
-                    image_bgr,
-                    (128, 128)
-                )
+                    # Convert to HSV
+                    hsv = cv2.cvtColor(
+                        resized,
+                        cv2.COLOR_BGR2HSV
+                    )
 
-                hsv = cv2.cvtColor(
-                    resized,
-                    cv2.COLOR_BGR2HSV
-                )
+                    # Extract histogram features
+                    hist = cv2.calcHist(
+                        [hsv],
+                        [0, 1, 2],
+                        None,
+                        [8, 8, 8],
+                        [0, 180, 0, 256, 0, 256]
+                    )
 
-                hist = cv2.calcHist(
-                    [hsv],
-                    [0, 1, 2],
-                    None,
-                    [8, 8, 8],
-                    [0, 180, 0, 256, 0, 256]
-                )
+                    hist = cv2.normalize(
+                        hist,
+                        hist
+                    ).flatten()
 
-                hist = cv2.normalize(
-                    hist,
-                    hist
-                ).flatten()
+                    # Scale features
+                    features = hist.reshape(1, -1)
+                    scaled_features = scaler.transform(features)
 
-                features = hist.reshape(1, -1)
-                scaled_features = scaler.transform(features)
+                    # Predict rock type
+                    prediction = model.predict(scaled_features)[0]
 
-                prediction = model.predict(scaled_features)[0]
+                st.markdown(f"""
+                <div class="result-box">
 
-            st.markdown(f"""
-            <div class="result-box">
+                    <p style="color:#cccccc; letter-spacing:2px;">
+                        CLASSIFICATION RESULT
+                    </p>
 
-                <p style="color:#cccccc; letter-spacing:2px;">
-                    CLASSIFICATION RESULT
-                </p>
+                    <h1 style="color:white; font-size:35px;">
+                        {prediction}
+                    </h1>
 
-                <h1 style="color:white; font-size:35px;">
-                    {prediction}
-                </h1>
+                    <p style="color:#cccccc;">
+                        Rock classification completed successfully.
+                    </p>
 
-                <p style="color:#cccccc;">
-                    Rock classification completed successfully.
-                </p>
+                </div>
+                """, unsafe_allow_html=True)
 
-            </div>
-            """, unsafe_allow_html=True)
+    except Exception as e:
+        st.error("An error occurred while processing the image.")
+        st.exception(e)
 
 # =====================================
 # FOOTER
@@ -366,6 +379,10 @@ st.markdown("""
     </p>
 
     <p>
+        Developed by Abdeljalil Echiadmi & Walid Et-Tatta
+    </p>
+
+    <p style="font-size:12px;">
         Academic Project • GMH
     </p>
 
