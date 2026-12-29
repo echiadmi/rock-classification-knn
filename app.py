@@ -22,8 +22,78 @@ from reportlab.platypus import (
     Spacer,
     Table,
     TableStyle,
-    Image as PDFImage
+    Image as PDFImage,
+    Flowable,
+    KeepTogether
 )
+
+
+# ==========================================
+# PROFESSIONAL HANDWRITTEN SIGNATURE
+# ==========================================
+
+class SignatureFlowable(Flowable):
+
+    def __init__(self):
+        super().__init__()
+        self.width = 16 * cm
+        self.height = 100
+
+    def draw(self):
+
+        c = self.canv
+        c.saveState()
+
+        navy = colors.HexColor("#17243A")
+
+        # Handwritten-style name
+        c.setFillColor(navy)
+        c.setFont("Times-Italic", 25)
+
+        c.drawCentredString(
+            self.width / 2,
+            55,
+            "Abdeljalil Echiadmi"
+        )
+
+        # Artistic signature strokes
+        c.setStrokeColor(navy)
+        c.setLineWidth(1.5)
+        c.setLineCap(1)
+
+        path = c.beginPath()
+
+        path.moveTo(48, 56)
+        path.curveTo(58, 83, 78, 88, 75, 57)
+        path.curveTo(73, 40, 92, 42, 104, 57)
+        path.curveTo(116, 72, 126, 76, 137, 56)
+        path.curveTo(148, 36, 163, 42, 157, 58)
+        path.curveTo(150, 77, 177, 73, 190, 55)
+        path.curveTo(204, 37, 219, 43, 213, 58)
+        path.curveTo(207, 74, 235, 69, 254, 56)
+
+        c.drawPath(path)
+
+        # Elegant underline
+        c.setLineWidth(0.9)
+
+        underline = c.beginPath()
+        underline.moveTo(65, 36)
+        underline.curveTo(125, 28, 205, 30, 270, 39)
+
+        c.drawPath(underline)
+
+        # Official printed name
+        c.setFillColor(colors.HexColor("#333333"))
+        c.setFont("Helvetica-Bold", 9)
+
+        c.drawCentredString(
+            self.width / 2,
+            12,
+            "ABDELJALIL ECHIADMI"
+        )
+
+        c.restoreState()
 
 
 # ==========================================
@@ -37,6 +107,7 @@ def create_geological_pdf(
     confidence,
     analysis
 ):
+
     buffer = io.BytesIO()
 
     doc = SimpleDocTemplate(
@@ -95,26 +166,40 @@ def create_geological_pdf(
 
     story = []
 
+    # REPORT HEADER
     story.append(
-        Paragraph("AESSS - ROCK CLASSIFICATION", title_style)
+        Paragraph(
+            "AESSS - ROCK CLASSIFICATION",
+            title_style
+        )
     )
 
     story.append(
-        Paragraph("GEOLOGICAL ANALYSIS REPORT", subtitle_style)
+        Paragraph(
+            "GEOLOGICAL ANALYSIS REPORT",
+            subtitle_style
+        )
     )
 
+    # ROCK IMAGE
     if image_bytes:
+
         try:
+
             photo = PDFImage(
                 io.BytesIO(image_bytes),
                 width=9.5 * cm,
                 height=7 * cm,
                 kind="proportional"
             )
+
             photo.hAlign = "CENTER"
+
             story.append(photo)
             story.append(Spacer(1, 10))
+
         except Exception:
+
             story.append(
                 Paragraph(
                     "The uploaded image could not be embedded.",
@@ -122,8 +207,12 @@ def create_geological_pdf(
                 )
             )
 
+    # CLASSIFICATION RESULT
     story.append(
-        Paragraph("1. ROCK CLASSIFICATION RESULT", heading_style)
+        Paragraph(
+            "1. ROCK CLASSIFICATION RESULT",
+            heading_style
+        )
     )
 
     story.append(
@@ -133,8 +222,12 @@ def create_geological_pdf(
         )
     )
 
+    # GEOLOGICAL CRITERIA
     story.append(
-        Paragraph("2. GEOLOGICAL CRITERIA", heading_style)
+        Paragraph(
+            "2. GEOLOGICAL CRITERIA",
+            heading_style
+        )
     )
 
     table_data = [
@@ -145,6 +238,7 @@ def create_geological_pdf(
     ]
 
     for key, value in criteria.items():
+
         table_data.append([
             Paragraph(escape(str(key)), body_style),
             Paragraph(escape(str(value)), body_style)
@@ -157,18 +251,60 @@ def create_geological_pdf(
     )
 
     criteria_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#AAAAAA")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 7),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        (
+            "BACKGROUND",
+            (0, 0),
+            (-1, 0),
+            colors.HexColor("#222222")
+        ),
+        (
+            "TEXTCOLOR",
+            (0, 0),
+            (-1, 0),
+            colors.white
+        ),
+        (
+            "GRID",
+            (0, 0),
+            (-1, -1),
+            0.4,
+            colors.HexColor("#AAAAAA")
+        ),
+        (
+            "VALIGN",
+            (0, 0),
+            (-1, -1),
+            "TOP"
+        ),
+        (
+            "LEFTPADDING",
+            (0, 0),
+            (-1, -1),
+            7
+        ),
+        (
+            "RIGHTPADDING",
+            (0, 0),
+            (-1, -1),
+            7
+        ),
+        (
+            "TOPPADDING",
+            (0, 0),
+            (-1, -1),
+            6
+        ),
+        (
+            "BOTTOMPADDING",
+            (0, 0),
+            (-1, -1),
+            6
+        ),
     ]))
 
     story.append(criteria_table)
 
+    # COMPLETE GEOLOGICAL ANALYSIS
     story.append(
         Paragraph(
             "3. COMPLETE GEOLOGICAL ANALYSIS",
@@ -181,6 +317,7 @@ def create_geological_pdf(
         line = raw_line.strip()
 
         if not line:
+
             story.append(Spacer(1, 4))
             continue
 
@@ -190,10 +327,18 @@ def create_geological_pdf(
         )
 
         if heading_match:
-            heading_text = escape(heading_match.group(1))
-            story.append(
-                Paragraph(heading_text, heading_style)
+
+            heading_text = escape(
+                heading_match.group(1)
             )
+
+            story.append(
+                Paragraph(
+                    heading_text,
+                    heading_style
+                )
+            )
+
             continue
 
         is_bullet = bool(
@@ -201,14 +346,14 @@ def create_geological_pdf(
         )
 
         if is_bullet:
+
             line = re.sub(
                 r"^[-*]\s+",
                 "",
                 line
             )
 
-        # Remove Markdown formatting safely.
-        # Do not inject HTML tags into ReportLab Paragraph.
+        # Remove Markdown formatting safely
         line = re.sub(
             r"\*{1,3}(.*?)\*{1,3}",
             r"\1",
@@ -233,26 +378,59 @@ def create_geological_pdf(
             line = "&#8226; " + line
 
         story.append(
-            Paragraph(line, body_style)
+            Paragraph(
+                line,
+                body_style
+            )
         )
 
-    story.append(Spacer(1, 18))
+    # ==========================================
+    # PROFESSIONAL SIGNATURE IN PDF
+    # ==========================================
 
-    story.append(
-        Paragraph(
-            "<b>AESSS - Academic Project</b>",
-            body_style
-        )
+    signature_heading_style = ParagraphStyle(
+        "SignatureHeading",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=9,
+        leading=12,
+        textColor=colors.HexColor("#555555"),
+        alignment=1,
+        spaceAfter=8
     )
 
-    story.append(
-        Paragraph(
-            "Realized by: Abdeljalil Echiadmi",
-            body_style
-        )
+    signature_footer_style = ParagraphStyle(
+        "SignatureFooter",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        textColor=colors.HexColor("#666666"),
+        alignment=1
     )
 
+    signature_section = KeepTogether([
+        Spacer(1, 25),
+
+        Paragraph(
+            "AUTHORIZED SIGNATURE",
+            signature_heading_style
+        ),
+
+        SignatureFlowable(),
+
+        Spacer(1, 8),
+
+        Paragraph(
+            "AESSS - Academic Project",
+            signature_footer_style
+        )
+    ])
+
+    story.append(signature_section)
+
+    # BUILD PDF
     doc.build(story)
+
     buffer.seek(0)
 
     return buffer.getvalue()
@@ -270,6 +448,7 @@ st.set_page_config(
 
 
 if "analysis_history" not in st.session_state:
+
     st.session_state.analysis_history = []
 
 
@@ -279,6 +458,7 @@ if "analysis_history" not in st.session_state:
 
 st.markdown("""
 <style>
+
 .stApp {
     background-color: white;
     color: #111111;
@@ -342,6 +522,7 @@ header {
 footer {
     visibility: hidden;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -360,13 +541,16 @@ def load_models():
 
 
 try:
+
     knn_model, scaler = load_models()
 
 except Exception:
+
     st.error(
         "The analysis service could not be initialized. "
         "Please check the model files."
     )
+
     st.stop()
 
 
@@ -376,10 +560,15 @@ except Exception:
 
 st.html("""
 <div class="hero">
+
     <h2>AESSS</h2>
+
     <h1>ROCK CLASSIFICATION</h1>
+
     <p>AI-ASSISTED GEOLOGICAL ANALYSIS</p>
+
     <p>Discover and identify different types of rocks</p>
+
 </div>
 """)
 
@@ -390,11 +579,14 @@ st.write("")
 # ROCK FAMILIES
 # ==========================================
 
-st.markdown("### THREE MAIN TYPES OF ROCKS")
+st.markdown(
+    "### THREE MAIN TYPES OF ROCKS"
+)
 
 c1, c2, c3 = st.columns(3)
 
 with c1:
+
     st.html("""
     <div class="rock-card">
         <h4>IGNEOUS</h4>
@@ -403,6 +595,7 @@ with c1:
     """)
 
 with c2:
+
     st.html("""
     <div class="rock-card">
         <h4>METAMORPHIC</h4>
@@ -411,6 +604,7 @@ with c2:
     """)
 
 with c3:
+
     st.html("""
     <div class="rock-card">
         <h4>SEDIMENTARY</h4>
@@ -424,7 +618,10 @@ with c3:
 # ==========================================
 
 st.write("")
-st.markdown("### 1. UPLOAD ROCK IMAGE")
+
+st.markdown(
+    "### 1. UPLOAD ROCK IMAGE"
+)
 
 uploaded_file = st.file_uploader(
     "Choose a rock image",
@@ -433,7 +630,9 @@ uploaded_file = st.file_uploader(
 
 if uploaded_file is not None:
 
-    image = Image.open(uploaded_file).convert("RGB")
+    image = Image.open(
+        uploaded_file
+    ).convert("RGB")
 
     st.image(
         image,
@@ -447,7 +646,10 @@ if uploaded_file is not None:
 # ==========================================
 
 st.write("")
-st.markdown("### 2. GEOLOGICAL CRITERIA")
+
+st.markdown(
+    "### 2. GEOLOGICAL CRITERIA"
+)
 
 st.write(
     "Select the characteristics that best describe your rock. "
@@ -459,6 +661,7 @@ with st.form("rock_analysis_form"):
     col1, col2 = st.columns(2)
 
     with col1:
+
         color = st.selectbox(
             "Color",
             [
@@ -480,6 +683,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col2:
+
         texture = st.selectbox(
             "Texture",
             [
@@ -505,6 +709,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col1:
+
         grain_size = st.selectbox(
             "Grain Size",
             [
@@ -520,6 +725,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col2:
+
         minerals = st.multiselect(
             "Visible Minerals",
             [
@@ -550,6 +756,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col1:
+
         hardness = st.selectbox(
             "Hardness (Mohs)",
             [
@@ -564,6 +771,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col2:
+
         structure = st.selectbox(
             "Geological Structure",
             [
@@ -587,6 +795,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col1:
+
         acid_reaction = st.selectbox(
             "Reaction with Dilute HCl",
             [
@@ -598,6 +807,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col2:
+
         magnetism = st.selectbox(
             "Magnetic Properties",
             [
@@ -609,6 +819,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col1:
+
         geological_setting = st.selectbox(
             "Geological Setting",
             [
@@ -627,6 +838,7 @@ with st.form("rock_analysis_form"):
         )
 
     with col2:
+
         fossils = st.selectbox(
             "Fossils",
             [
@@ -667,11 +879,16 @@ if analyze:
 
     else:
 
-        with st.spinner("Analyzing your rock. Please wait..."):
+        with st.spinner(
+            "Analyzing your rock. Please wait..."
+        ):
 
             try:
 
+                # ==================================
                 # KNN CLASSIFICATION
+                # ==================================
+
                 img = np.array(image)
 
                 img = cv2.cvtColor(
@@ -679,7 +896,7 @@ if analyze:
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Original feature extraction - unchanged
+                # ORIGINAL FEATURE EXTRACTION - UNCHANGED
                 img = cv2.resize(img, (128, 128))
 
                 hsv = cv2.cvtColor(
@@ -718,22 +935,36 @@ if analyze:
                     np.max(probabilities) * 100
                 )
 
-                # CRITERIA
+                # ==================================
+                # COLLECT GEOLOGICAL CRITERIA
+                # ==================================
+
                 criteria = {
+
                     "Color": color,
+
                     "Texture": texture,
+
                     "Grain size": grain_size,
+
                     "Visible minerals": (
                         ", ".join(minerals)
                         if minerals
                         else "Not specified"
                     ),
+
                     "Hardness": hardness,
+
                     "Geological structure": structure,
+
                     "Reaction with dilute HCl": acid_reaction,
+
                     "Magnetic properties": magnetism,
+
                     "Geological setting": geological_setting,
+
                     "Fossils": fossils,
+
                     "Additional observations": (
                         additional_observations.strip()
                         if additional_observations.strip()
@@ -746,7 +977,10 @@ if analyze:
                     for key, value in criteria.items()
                 )
 
-                # GEMINI ANALYSIS
+                # ==================================
+                # GEMINI AI ANALYSIS
+                # ==================================
+
                 api_key = st.secrets["GEMINI_API_KEY"]
 
                 client = genai.Client(
@@ -841,7 +1075,10 @@ vocabulary. Make the analysis understandable to a geology student.
                     ]
                 )
 
-                # DISPLAY RESULTS
+                # ==================================
+                # DISPLAY ANALYSIS RESULT
+                # ==================================
+
                 st.success(
                     "Rock analysis completed successfully!"
                 )
@@ -849,20 +1086,32 @@ vocabulary. Make the analysis understandable to a geology student.
                 if response.text:
 
                     st.session_state.analysis_history.append({
+
                         "Date": datetime.now().strftime(
                             "%Y-%m-%d %H:%M"
                         ),
+
                         "Rock family": str(knn_prediction),
+
                         "Image": uploaded_file.name,
+
                         "Criteria": criteria.copy(),
+
                         "Analysis": response.text
                     })
 
                     st.markdown("---")
-                    st.markdown("## GEOLOGICAL ANALYSIS RESULT")
+
+                    st.markdown(
+                        "## GEOLOGICAL ANALYSIS RESULT"
+                    )
+
                     st.markdown(response.text)
 
-                    # PDF EXPORT
+                    # ==================================
+                    # PDF EXPORT WITH SIGNATURE
+                    # ==================================
+
                     pdf_file = create_geological_pdf(
                         image_bytes=image_bytes,
                         criteria=criteria,
@@ -882,18 +1131,21 @@ vocabulary. Make the analysis understandable to a geology student.
                     )
 
                 else:
+
                     st.warning(
                         "The analysis returned an empty result. "
                         "Please try again."
                     )
 
             except KeyError:
+
                 st.error(
                     "GEMINI_API_KEY is missing. "
                     "Please check Streamlit Secrets."
                 )
 
             except Exception as e:
+
                 st.error(
                     f"ANALYSIS ERROR: {str(e)}"
                 )
@@ -904,7 +1156,10 @@ vocabulary. Make the analysis understandable to a geology student.
 # ==========================================
 
 st.markdown("---")
-st.markdown("## ANALYSIS HISTORY")
+
+st.markdown(
+    "## ANALYSIS HISTORY"
+)
 
 history = st.session_state.analysis_history
 
@@ -913,14 +1168,17 @@ if history:
     total_analyses = len(history)
 
     family_counts = {
+
         "Igneous": sum(
             1 for item in history
             if item["Rock family"] == "Igneous"
         ),
+
         "Sedimentary": sum(
             1 for item in history
             if item["Rock family"] == "Sedimentary"
         ),
+
         "Metamorphic": sum(
             1 for item in history
             if item["Rock family"] == "Metamorphic"
@@ -931,19 +1189,38 @@ if history:
 
     stat1, stat2, stat3, stat4 = st.columns(4)
 
-    stat1.metric("Total analyses", total_analyses)
-    stat2.metric("Igneous", family_counts["Igneous"])
-    stat3.metric("Sedimentary", family_counts["Sedimentary"])
-    stat4.metric("Metamorphic", family_counts["Metamorphic"])
+    stat1.metric(
+        "Total analyses",
+        total_analyses
+    )
 
-    st.markdown("### PREVIOUS ANALYSES")
+    stat2.metric(
+        "Igneous",
+        family_counts["Igneous"]
+    )
+
+    stat3.metric(
+        "Sedimentary",
+        family_counts["Sedimentary"]
+    )
+
+    stat4.metric(
+        "Metamorphic",
+        family_counts["Metamorphic"]
+    )
+
+    st.markdown(
+        "### PREVIOUS ANALYSES"
+    )
 
     history_table = [
+
         {
             "Date": item["Date"],
             "Rock family": item["Rock family"],
             "Image": item["Image"]
         }
+
         for item in reversed(history)
     ]
 
@@ -953,6 +1230,7 @@ if history:
         hide_index=True
     )
 
+    # CSV EXPORT
     csv_buffer = io.StringIO()
 
     csv_fields = [
@@ -973,13 +1251,18 @@ if history:
     for item in history:
 
         writer.writerow({
+
             "Date": item["Date"],
+
             "Rock family": item["Rock family"],
+
             "Image": item["Image"],
+
             "Criteria": " | ".join(
                 f"{key}: {value}"
                 for key, value in item["Criteria"].items()
             ),
+
             "Analysis": item["Analysis"]
         })
 
@@ -999,7 +1282,7 @@ else:
 
 
 # ==========================================
-# FOOTER - RESTORED STYLED DESIGN
+# WEBSITE FOOTER
 # ==========================================
 
 st.markdown("---")
@@ -1015,6 +1298,7 @@ st.html("""
     border-radius:12px;
     color:#111111;
 ">
+
     <h3 style="
         margin:0 0 10px 0;
         color:#111111;
@@ -1037,5 +1321,6 @@ st.html("""
         color:#666666;
         font-size:13px;
     ">AI-Assisted Rock Classification</p>
+
 </div>
 """)
