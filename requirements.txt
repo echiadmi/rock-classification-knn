@@ -1,8 +1,8 @@
-streamlit>=1.39.0
-opencv-python-headless
-numpy
-Pillow
-scikit-learn
-joblib
-google-genai
-reportlab
+streamlit>=1.39,<2
+opencv-python-headless>=4.8,<5
+numpy>=1.26,<3
+Pillow>=10,<13
+scikit-learn>=1.3,<2
+joblib>=1.3,<2
+google-genai>=1.0,<2
+reportlab>=4.0,<5
