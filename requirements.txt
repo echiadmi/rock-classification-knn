@@ -1,8 +1,8 @@
 streamlit
 opencv-python-headless
 numpy
+joblib
 Pillow
 scikit-learn
-joblib
 google-genai
 reportlab
