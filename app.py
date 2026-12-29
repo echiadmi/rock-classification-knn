@@ -26,8 +26,185 @@ from reportlab.platypus import (
 )
 
 
+# ==========================================
+# PDF GENERATION
+# ==========================================
+
+def create_geological_pdf(image_bytes, criteria, prediction, confidence, analysis):
+    buffer = io.BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=1.5 * cm,
+        leftMargin=1.5 * cm,
+        topMargin=1.5 * cm,
+        bottomMargin=1.5 * cm,
+        title="GMH Geological Analysis Report",
+        author="GMH Rock Classification"
+    )
+
+    styles = getSampleStyleSheet()
+
+    title_style = ParagraphStyle(
+        "GMHTitle",
+        parent=styles["Title"],
+        fontName="Helvetica-Bold",
+        fontSize=18,
+        leading=22,
+        textColor=colors.HexColor("#17243A"),
+        alignment=1,
+        spaceAfter=8
+    )
+
+    section_style = ParagraphStyle(
+        "GMHSection",
+        parent=styles["Heading2"],
+        fontSize=12,
+        leading=15,
+        textColor=colors.HexColor("#17243A"),
+        spaceBefore=10,
+        spaceAfter=5
+    )
+
+    body_style = ParagraphStyle(
+        "GMHBody",
+        parent=styles["BodyText"],
+        fontSize=9,
+        leading=13,
+        spaceAfter=5,
+        wordWrap="CJK"
+    )
+
+    small_style = ParagraphStyle(
+        "GMHSmall",
+        parent=body_style,
+        fontSize=8,
+        leading=10
+    )
+
+    story = [
+        Paragraph("GMH — GEOLOGICAL ANALYSIS REPORT", title_style),
+
+        Paragraph(
+            f"Generated: {escape(datetime.now().strftime('%Y-%m-%d %H:%M'))}",
+            small_style
+        ),
+
+        Spacer(1, 8),
+
+        Paragraph("KNN CLASSIFICATION", section_style),
+
+        Paragraph(
+            f"<b>Predicted rock family:</b> {escape(str(prediction))}<br/>"
+            f"<b>Model confidence:</b> {float(confidence):.2f}%",
+            body_style
+        ),
+
+        Paragraph("UPLOADED ROCK IMAGE", section_style)
+    ]
+
+    # Insert uploaded image
+    try:
+        pil_image = Image.open(io.BytesIO(image_bytes))
+        image_width, image_height = pil_image.size
+
+        max_width = 10.5 * cm
+        max_height = 7.0 * cm
+
+        scale = min(
+            max_width / image_width,
+            max_height / image_height
+        )
+
+        story.append(
+            PDFImage(
+                io.BytesIO(image_bytes),
+                width=image_width * scale,
+                height=image_height * scale
+            )
+        )
+
+        story.append(Spacer(1, 8))
+
+    except Exception:
+        story.append(
+            Paragraph(
+                "The uploaded image could not be embedded in this PDF.",
+                small_style
+            )
+        )
+
+    # Geological criteria
+    story.append(
+        Paragraph("GEOLOGICAL CRITERIA", section_style)
+    )
+
+    table_data = [[
+        Paragraph("<b>Criterion</b>", small_style),
+        Paragraph("<b>Provided observation</b>", small_style)
+    ]]
+
+    for key, value in criteria.items():
+        table_data.append([
+            Paragraph(escape(str(key)), small_style),
+            Paragraph(
+                escape(str(value)).replace("\n", "<br/>"),
+                small_style
+            )
+        ])
+
+    criteria_table = Table(
+        table_data,
+        colWidths=[4.2 * cm, 12.0 * cm],
+        repeatRows=1
+    )
+
+    criteria_table.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EDF4")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#17243A")),
+            ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#B8C1CC")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
+        ])
+    )
+
+    story.extend([
+        criteria_table,
+        Paragraph("AI GEOLOGICAL ANALYSIS", section_style)
+    ])
+
+    safe_analysis = escape(str(analysis))
+    safe_analysis = safe_analysis.replace("\r\n", "\n")
+    safe_analysis = safe_analysis.replace("\r", "\n")
+
+    for block in safe_analysis.split("\n\n"):
+        formatted = block.strip().replace("\n", "<br/>")
+
+        if formatted:
+            story.append(
+                Paragraph(formatted, body_style)
+            )
+
+    story.extend([
+        Spacer(1, 14),
+        SignatureFlowable()
+    ])
+
+    doc.build(story)
+
+    return buffer.getvalue()
+
+
+# ==========================================
+# SIGNATURES AND GMH STAMP
+# ==========================================
+
 class SignatureFlowable(Flowable):
-    """Two matching signatures with a GMH seal stamped across them."""
 
     def __init__(self):
         super().__init__()
@@ -35,45 +212,99 @@ class SignatureFlowable(Flowable):
         self.height = 125
 
     def draw(self):
+
         c = self.canv
+
         navy = colors.HexColor("#17243A")
         stamp_blue = colors.HexColor("#243F70")
+
         slot_width = self.width / 2
 
-        names = ["Abdeljalil Echiadmi", "Walid Et-tatta"]
+        names = [
+            "Abdeljalil Echiadmi",
+            "Walid Et-tatta"
+        ]
 
         for index, name in enumerate(names):
+
             center = slot_width * (index + 0.5)
+
             c.saveState()
+
             c.setFillColor(navy)
             c.setFont("Times-Italic", 17)
-            c.drawCentredString(center, 67, name)
+
+            c.drawCentredString(
+                center,
+                67,
+                name
+            )
 
             c.setStrokeColor(navy)
             c.setLineWidth(1.35)
             c.setLineCap(1)
 
             path = c.beginPath()
+
             path.moveTo(center - 68, 56)
-            path.curveTo(center - 58, 83, center - 43, 86, center - 38, 59)
-            path.curveTo(center - 34, 39, center - 19, 44, center - 7, 59)
-            path.curveTo(center + 5, 74, center + 17, 76, center + 27, 57)
-            path.curveTo(center + 38, 39, center + 51, 46, center + 45, 60)
-            path.curveTo(center + 39, 75, center + 59, 72, center + 69, 57)
+
+            path.curveTo(
+                center - 58, 83,
+                center - 43, 86,
+                center - 38, 59
+            )
+
+            path.curveTo(
+                center - 34, 39,
+                center - 19, 44,
+                center - 7, 59
+            )
+
+            path.curveTo(
+                center + 5, 74,
+                center + 17, 76,
+                center + 27, 57
+            )
+
+            path.curveTo(
+                center + 38, 39,
+                center + 51, 46,
+                center + 45, 60
+            )
+
+            path.curveTo(
+                center + 39, 75,
+                center + 59, 72,
+                center + 69, 57
+            )
+
             c.drawPath(path)
 
             underline = c.beginPath()
+
             underline.moveTo(center - 61, 36)
-            underline.curveTo(center - 18, 29, center + 29, 30, center + 62, 38)
+
+            underline.curveTo(
+                center - 18, 29,
+                center + 29, 30,
+                center + 62, 38
+            )
+
             c.setLineWidth(0.85)
             c.drawPath(underline)
 
             c.setFillColor(colors.HexColor("#333333"))
             c.setFont("Helvetica-Bold", 7.5)
-            c.drawCentredString(center, 17, name.upper())
+
+            c.drawCentredString(
+                center,
+                17,
+                name.upper()
+            )
+
             c.restoreState()
 
-        # GMH stamp overlapping both signatures
+        # GMH stamp over both signatures
         c.saveState()
 
         try:
@@ -84,29 +315,71 @@ class SignatureFlowable(Flowable):
 
         cx = self.width / 2
         cy = 62
+
         outer_radius = 51
         inner_radius = 46
 
         c.setStrokeColor(stamp_blue)
         c.setFillColor(stamp_blue)
         c.setLineWidth(2.0)
-        c.circle(cx, cy, outer_radius, stroke=1, fill=0)
+
+        c.circle(
+            cx,
+            cy,
+            outer_radius,
+            stroke=1,
+            fill=0
+        )
 
         c.setLineWidth(0.9)
-        c.circle(cx, cy, inner_radius, stroke=1, fill=0)
+
+        c.circle(
+            cx,
+            cy,
+            inner_radius,
+            stroke=1,
+            fill=0
+        )
 
         c.setFont("Helvetica-Bold", 6.4)
-        c.drawCentredString(cx, cy + 32, "GEOLOGIE MINIERE")
-        c.drawCentredString(cx, cy - 35, "ET HYDRIQUE ENERGETIQUE")
+
+        c.drawCentredString(
+            cx,
+            cy + 32,
+            "GEOLOGIE MINIERE"
+        )
+
+        c.drawCentredString(
+            cx,
+            cy - 35,
+            "ET HYDRIQUE ENERGETIQUE"
+        )
 
         c.setFont("Helvetica-Bold", 24)
-        c.drawCentredString(cx, cy - 7, "GMH")
+
+        c.drawCentredString(
+            cx,
+            cy - 7,
+            "GMH"
+        )
 
         c.setLineWidth(0.8)
-        c.line(cx - 23, cy - 14, cx + 23, cy - 14)
+
+        c.line(
+            cx - 23,
+            cy - 14,
+            cx + 23,
+            cy - 14
+        )
 
         c.setFont("Helvetica-Bold", 5.8)
-        c.drawCentredString(cx, cy + 18, "ACADEMIC PROJECT")
+
+        c.drawCentredString(
+            cx,
+            cy + 18,
+            "ACADEMIC PROJECT"
+        )
+
         c.restoreState()
 
 
@@ -120,8 +393,6 @@ st.set_page_config(
     layout="wide"
 )
 
-
-# Keep analysis history during the current app session.
 if "analysis_history" not in st.session_state:
     st.session_state.analysis_history = []
 
@@ -132,17 +403,21 @@ if "analysis_history" not in st.session_state:
 
 st.markdown("""
 <style>
+
 .stApp {
     background-color: white;
     color: #111111;
 }
+
 header {
     visibility: hidden;
 }
+
 .block-container {
     padding-top: 1.5rem;
     max-width: 1150px;
 }
+
 .hero {
     background: #111111;
     color: white;
@@ -150,23 +425,28 @@ header {
     border-radius: 18px;
     text-align: center;
 }
+
 .hero h1 {
     color: white;
     font-size: 42px;
     letter-spacing: 3px;
 }
+
 .hero p {
     color: #dddddd;
 }
+
 .rock-card {
     border: 1px solid #cccccc;
     border-radius: 12px;
     padding: 15px;
     text-align: center;
 }
+
 .rock-card h4 {
     color: #111111;
 }
+
 .stButton button,
 .stFormSubmitButton button {
     background: #111111;
@@ -177,14 +457,17 @@ header {
     min-height: 48px;
     font-weight: bold;
 }
+
 .stButton button:hover,
 .stFormSubmitButton button:hover {
     background: #444444;
     color: white;
 }
+
 footer {
     visibility: hidden;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -195,18 +478,24 @@ footer {
 
 @st.cache_resource
 def load_models():
+
     model = joblib.load("knn_model.pkl")
     scaler = joblib.load("scaler.pkl")
+
     return model, scaler
 
 
 try:
+
     knn_model, scaler = load_models()
+
 except Exception as e:
+
     st.error(
         "The analysis service could not be initialized. "
         "Please contact the administrator."
     )
+
     st.stop()
 
 
@@ -235,6 +524,7 @@ st.markdown("### THREE MAIN TYPES OF ROCKS")
 c1, c2, c3 = st.columns(3)
 
 with c1:
+
     st.html("""
     <div class="rock-card">
         <h4>IGNEOUS</h4>
@@ -243,6 +533,7 @@ with c1:
     """)
 
 with c2:
+
     st.html("""
     <div class="rock-card">
         <h4>METAMORPHIC</h4>
@@ -251,6 +542,7 @@ with c2:
     """)
 
 with c3:
+
     st.html("""
     <div class="rock-card">
         <h4>SEDIMENTARY</h4>
@@ -264,6 +556,7 @@ with c3:
 # ==========================================
 
 st.write("")
+
 st.markdown("### 1. UPLOAD ROCK IMAGE")
 
 uploaded_file = st.file_uploader(
@@ -272,6 +565,7 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is not None:
+
     image = Image.open(uploaded_file).convert("RGB")
 
     st.image(
@@ -286,6 +580,7 @@ if uploaded_file is not None:
 # ==========================================
 
 st.write("")
+
 st.markdown("### 2. GEOLOGICAL CRITERIA")
 
 st.write(
@@ -297,8 +592,8 @@ with st.form("rock_analysis_form"):
 
     col1, col2 = st.columns(2)
 
-    # COLOR
     with col1:
+
         color = st.selectbox(
             "Color",
             [
@@ -319,8 +614,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # TEXTURE
     with col2:
+
         texture = st.selectbox(
             "Texture",
             [
@@ -345,8 +640,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # GRAIN SIZE
     with col1:
+
         grain_size = st.selectbox(
             "Grain Size",
             [
@@ -361,8 +656,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # MINERALS
     with col2:
+
         minerals = st.multiselect(
             "Visible Minerals",
             [
@@ -392,8 +687,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # HARDNESS
     with col1:
+
         hardness = st.selectbox(
             "Hardness (Mohs)",
             [
@@ -407,8 +702,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # STRUCTURE
     with col2:
+
         structure = st.selectbox(
             "Geological Structure",
             [
@@ -431,8 +726,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # ACID REACTION
     with col1:
+
         acid_reaction = st.selectbox(
             "Reaction with Dilute HCl",
             [
@@ -443,8 +738,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # MAGNETISM
     with col2:
+
         magnetism = st.selectbox(
             "Magnetic Properties",
             [
@@ -455,8 +750,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # GEOLOGICAL SETTING
     with col1:
+
         geological_setting = st.selectbox(
             "Geological Setting",
             [
@@ -474,8 +769,8 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # OBSERVATIONS
     with col2:
+
         fossils = st.selectbox(
             "Fossils",
             [
@@ -509,21 +804,18 @@ with st.form("rock_analysis_form"):
 if analyze:
 
     if uploaded_file is None:
+
         st.warning(
             "Please upload a rock image before starting the analysis."
         )
 
     else:
 
-        with st.spinner(
-            "Analyzing your rock. Please wait..."
-        ):
+        with st.spinner("Analyzing your rock. Please wait..."):
 
             try:
 
-                # ----------------------------------
                 # STEP 1: KNN CLASSIFICATION
-                # ----------------------------------
 
                 img = np.array(image)
 
@@ -532,7 +824,7 @@ if analyze:
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Preserve the original feature extraction
+                # Original KNN feature extraction preserved
                 img = cv2.resize(img, (128, 128))
 
                 hsv = cv2.cvtColor(
@@ -571,9 +863,7 @@ if analyze:
                     np.max(probabilities) * 100
                 )
 
-                # ----------------------------------
                 # STEP 2: COLLECT CRITERIA
-                # ----------------------------------
 
                 criteria = {
                     "Color": color,
@@ -602,9 +892,7 @@ if analyze:
                     for key, value in criteria.items()
                 )
 
-                # ----------------------------------
-                # STEP 3: GEOLOGICAL AI ANALYSIS
-                # ----------------------------------
+                # STEP 3: GEMINI GEOLOGICAL ANALYSIS
 
                 api_key = st.secrets["GEMINI_API_KEY"]
 
@@ -700,9 +988,7 @@ vocabulary. Make the analysis understandable to a geology student.
                     ]
                 )
 
-                # ----------------------------------
-                # STEP 4: DISPLAY COMPLETE RESULTS
-                # ----------------------------------
+                # STEP 4: DISPLAY RESULTS
 
                 st.success(
                     "Rock analysis completed successfully!"
@@ -719,45 +1005,61 @@ vocabulary. Make the analysis understandable to a geology student.
                     })
 
                     st.markdown("---")
-                    st.markdown("## GEOLOGICAL ANALYSIS RESULT")
+
+                    st.markdown(
+                        "## GEOLOGICAL ANALYSIS RESULT"
+                    )
+
                     st.markdown(response.text)
 
-                    # PDF export
-                    pdf_file = create_geological_pdf(
-                        image_bytes=image_bytes,
-                        criteria=criteria,
-                        prediction=knn_prediction,
-                        confidence=confidence,
-                        analysis=response.text
-                    )
+                    # PDF generation handled separately
+                    try:
 
-                    st.write("")
+                        pdf_file = create_geological_pdf(
+                            image_bytes=image_bytes,
+                            criteria=criteria,
+                            prediction=knn_prediction,
+                            confidence=confidence,
+                            analysis=response.text
+                        )
 
-                    st.download_button(
-                        label="DOWNLOAD GEOLOGICAL REPORT PDF",
-                        data=pdf_file,
-                        file_name="GMH_Geological_Analysis_Report.pdf",
-                        mime="application/pdf",
-                        use_container_width=True
-                    )
+                        st.write("")
+
+                        st.download_button(
+                            label="DOWNLOAD GEOLOGICAL REPORT PDF",
+                            data=pdf_file,
+                            file_name="GMH_Geological_Analysis_Report.pdf",
+                            mime="application/pdf",
+                            use_container_width=True
+                        )
+
+                    except Exception as pdf_error:
+
+                        st.error(
+                            f"PDF generation failed: {pdf_error}"
+                        )
 
                 else:
+
                     st.warning(
-                        "The analysis returned an empty result. "
-                        "Please try again."
+                        "The analysis returned an empty result. Please try again."
                     )
 
             except KeyError:
+
                 st.error(
                     "GEMINI_API_KEY is missing. "
                     "Please check Streamlit Secrets."
                 )
 
             except Exception as e:
+
                 st.error(
                     "We could not complete the analysis. "
                     "Please try again in a moment."
                 )
+
+                st.exception(e)
 
 
 # ==========================================
@@ -765,6 +1067,7 @@ vocabulary. Make the analysis understandable to a geology student.
 # ==========================================
 
 st.markdown("---")
+
 st.markdown("## ANALYSIS HISTORY")
 
 history = st.session_state.analysis_history
@@ -853,7 +1156,10 @@ if history:
     )
 
 else:
-    st.info("No analyses have been completed in this session yet.")
+
+    st.info(
+        "No analyses have been completed in this session yet."
+    )
 
 
 # ==========================================
@@ -864,7 +1170,9 @@ st.markdown("---")
 
 st.markdown("### GMH")
 st.markdown("**Academic Project**")
+
 st.markdown(
     "**Project members:** Abdeljalil Echiadmi and Walid Et-tatta"
 )
+
 st.caption("AI-Assisted Rock Classification")
