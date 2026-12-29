@@ -1,36 +1,35 @@
+    writer.writeheader()
 
-import streamlit as st
-import cv2
-import numpy as np
-import joblib
-from PIL import Image
-from google import genai
-from google.genai import types
-import io
-import re
-import csv
-from datetime import datetime
-from pathlib import Path
-from xml.sax.saxutils import escape
+    for item in history:
+        writer.writerow({
+            "Date": item["Date"],
+            "Rock family": item["Rock family"],
+            "Image": item["Image"],
+            "Criteria": " | ".join(
+                f"{key}: {value}" for key, value in item["Criteria"].items()
+            ),
+            "Analysis": item["Analysis"]
+        })
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import cm
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer,
-    Table,
-    TableStyle,
-    HRFlowable,
-    Image as PDFImage,
-    Flowable
-)
+    st.download_button(
+        label="DOWNLOAD ANALYSIS HISTORY (CSV)",
+        data="\ufeff" + csv_buffer.getvalue(),
+        file_name="GMH_Analysis_History.csv",
+        mime="text/csv",
+        use_container_width=True
+    )
+else:
+    st.info("No analyses have been completed in this session yet.")
 
 
-def _pdf_format_text(value):
-    """Safely convert basic Gemini Markdown formatting to ReportLab markup."""
-    value = escape(str(value).strip())
-    value = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", value)
-    value = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<i>\1</i>", value)
+# ==========================================
+# FOOTER
+# ==========================================
+
+st.markdown("---")
+
+# Footer uses native Streamlit text so HTML tags can never appear as raw text.
+st.markdown("### GMH")
+st.markdown("**Academic Project**")
+st.markdown("**Project members:** Abdeljalil Echiadmi and Walid Et-tatta")
+st.caption("AI-Assisted Rock Classification")
