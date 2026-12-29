@@ -1,12 +1,8 @@
-
-streamlit
-numpy
+streamlit>=1.39.0
 opencv-python-headless
+numpy
+Pillow
 scikit-learn
 joblib
-Pillow
-fastapi
-uvicorn
-python-multipart
 google-genai
 reportlab
