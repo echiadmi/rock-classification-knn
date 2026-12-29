@@ -16,186 +16,492 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer,
-    Table,
-    TableStyle,
-    Image as PDFImage,
-    Flowable
+    SimpleDocTemplate, Paragraph, Spacer, Table,
+    TableStyle, Image as PDFImage, Flowable,
+    KeepTogether, HRFlowable
 )
 
 
 # ==========================================
-# PDF GENERATION
+# PROFESSIONAL PDF FUNCTIONS
 # ==========================================
+
+def _pdf_inline_markup(value):
+    value = escape(str(value).strip())
+    value = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", value)
+    value = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<i>\1</i>", value)
+    value = re.sub(r"`([^`]+?)`", r"<font name='Courier'>\1</font>", value)
+    return value
+
+
+def _draw_report_page(canvas, doc):
+    canvas.saveState()
+    page_w, page_h = A4
+    navy = colors.HexColor("#17324D")
+    muted = colors.HexColor("#64748B")
+
+    canvas.setStrokeColor(colors.HexColor("#CBD5E1"))
+    canvas.setLineWidth(0.55)
+    canvas.line(
+        1.55 * cm, page_h - 1.12 * cm,
+        page_w - 1.55 * cm, page_h - 1.12 * cm
+    )
+
+    canvas.setFillColor(navy)
+    canvas.setFont("Helvetica-Bold", 8)
+    canvas.drawString(
+        1.55 * cm, page_h - 0.88 * cm,
+        "GMH  |  GEOLOGICAL ANALYSIS"
+    )
+
+    canvas.setFillColor(muted)
+    canvas.setFont("Helvetica", 7.5)
+    canvas.drawRightString(
+        page_w - 1.55 * cm, 0.85 * cm,
+        f"GMH Academic Project  •  Page {doc.page}"
+    )
+
+    canvas.line(
+        1.55 * cm, 1.12 * cm,
+        page_w - 1.55 * cm, 1.12 * cm
+    )
+    canvas.restoreState()
+
 
 def create_geological_pdf(image_bytes, criteria, prediction, confidence, analysis):
     buffer = io.BytesIO()
 
+    navy = colors.HexColor("#17324D")
+    blue = colors.HexColor("#2F6690")
+    pale = colors.HexColor("#EEF3F7")
+    line = colors.HexColor("#D5DEE7")
+    ink = colors.HexColor("#243447")
+    muted = colors.HexColor("#64748B")
+
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=1.5 * cm,
-        leftMargin=1.5 * cm,
-        topMargin=1.5 * cm,
-        bottomMargin=1.5 * cm,
-        title="GMH Geological Analysis Report",
-        author="GMH Rock Classification"
+        rightMargin=1.65 * cm,
+        leftMargin=1.65 * cm,
+        topMargin=1.55 * cm,
+        bottomMargin=1.65 * cm,
+        title="GMH | Geological Analysis Report",
+        author="GMH Rock Classification",
+        subject="AI-assisted geological rock classification"
     )
 
     styles = getSampleStyleSheet()
 
     title_style = ParagraphStyle(
-        "GMHTitle",
+        "GMHReportTitle",
         parent=styles["Title"],
         fontName="Helvetica-Bold",
-        fontSize=18,
-        leading=22,
-        textColor=colors.HexColor("#17243A"),
+        fontSize=19,
+        leading=23,
         alignment=1,
-        spaceAfter=8
+        textColor=navy,
+        spaceBefore=4,
+        spaceAfter=3
+    )
+
+    subtitle_style = ParagraphStyle(
+        "GMHSubtitle",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=12,
+        alignment=1,
+        textColor=muted,
+        tracking=1.2,
+        spaceAfter=12
     )
 
     section_style = ParagraphStyle(
         "GMHSection",
         parent=styles["Heading2"],
-        fontSize=12,
-        leading=15,
-        textColor=colors.HexColor("#17243A"),
-        spaceBefore=10,
-        spaceAfter=5
+        fontName="Helvetica-Bold",
+        fontSize=10.5,
+        leading=13,
+        textColor=navy,
+        spaceBefore=11,
+        spaceAfter=6,
+        keepWithNext=True
     )
 
     body_style = ParagraphStyle(
         "GMHBody",
         parent=styles["BodyText"],
-        fontSize=9,
+        fontName="Helvetica",
+        fontSize=8.7,
         leading=13,
+        textColor=ink,
         spaceAfter=5,
-        wordWrap="CJK"
+        alignment=4,
+        allowWidows=0,
+        allowOrphans=0
+    )
+
+    bullet_style = ParagraphStyle(
+        "GMHBullet",
+        parent=body_style,
+        leftIndent=12,
+        firstLineIndent=-8,
+        bulletIndent=0,
+        spaceAfter=3
     )
 
     small_style = ParagraphStyle(
         "GMHSmall",
-        parent=body_style,
-        fontSize=8,
-        leading=10
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.4,
+        leading=10,
+        textColor=muted
     )
 
-    story = [
-        Paragraph("GMH — GEOLOGICAL ANALYSIS REPORT", title_style),
+    cell_style = ParagraphStyle(
+        "GMHCell",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.8,
+        leading=10.5,
+        textColor=ink
+    )
 
-        Paragraph(
-            f"Generated: {escape(datetime.now().strftime('%Y-%m-%d %H:%M'))}",
-            small_style
-        ),
+    cell_bold = ParagraphStyle(
+        "GMHCellBold",
+        parent=cell_style,
+        fontName="Helvetica-Bold",
+        textColor=navy
+    )
 
-        Spacer(1, 8),
+    story = []
+    generated = datetime.now().strftime("%d %B %Y  |  %H:%M")
 
-        Paragraph("KNN CLASSIFICATION", section_style),
+    story.append(Spacer(1, 5))
 
-        Paragraph(
-            f"<b>Predicted rock family:</b> {escape(str(prediction))}<br/>"
-            f"<b>Model confidence:</b> {float(confidence):.2f}%",
-            body_style
-        ),
+    story.append(Paragraph(
+        "GMH",
+        ParagraphStyle(
+            "GMHMark",
+            parent=title_style,
+            fontSize=25,
+            leading=28,
+            textColor=blue,
+            spaceAfter=1
+        )
+    ))
 
-        Paragraph("UPLOADED ROCK IMAGE", section_style)
+    story.append(Paragraph(
+        "GEOLOGICAL ANALYSIS REPORT",
+        title_style
+    ))
+
+    story.append(Paragraph(
+        "ROCK CLASSIFICATION  •  ACADEMIC TECHNICAL REPORT",
+        subtitle_style
+    ))
+
+    story.append(HRFlowable(
+        width="100%",
+        thickness=1.2,
+        color=navy,
+        spaceAfter=10
+    ))
+
+    # Executive summary
+
+    summary_rows = [
+        [
+            Paragraph("REPORT DATE", cell_bold),
+            Paragraph(escape(generated), cell_style)
+        ],
+        [
+            Paragraph("KNN ROCK FAMILY", cell_bold),
+            Paragraph(
+                f"<b>{escape(str(prediction))}</b>",
+                cell_style
+            )
+        ],
+        [
+            Paragraph("KNN MODEL SCORE", cell_bold),
+            Paragraph(f"{float(confidence):.2f}%", cell_style)
+        ],
+        [
+            Paragraph("IMAGE FILE", cell_bold),
+            Paragraph(
+                escape(str(criteria.get(
+                    "Image filename",
+                    "Uploaded specimen"
+                ))),
+                cell_style
+            )
+        ]
     ]
 
-    # Insert uploaded image
-    try:
-        pil_image = Image.open(io.BytesIO(image_bytes))
-        image_width, image_height = pil_image.size
-
-        max_width = 10.5 * cm
-        max_height = 7.0 * cm
-
-        scale = min(
-            max_width / image_width,
-            max_height / image_height
-        )
-
-        story.append(
-            PDFImage(
-                io.BytesIO(image_bytes),
-                width=image_width * scale,
-                height=image_height * scale
-            )
-        )
-
-        story.append(Spacer(1, 8))
-
-    except Exception:
-        story.append(
-            Paragraph(
-                "The uploaded image could not be embedded in this PDF.",
-                small_style
-            )
-        )
-
-    # Geological criteria
-    story.append(
-        Paragraph("GEOLOGICAL CRITERIA", section_style)
+    summary_table = Table(
+        summary_rows,
+        colWidths=[3.3 * cm, 6.1 * cm]
     )
 
+    summary_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), pale),
+        ("BOX", (0, 0), (-1, -1), 0.6, line),
+        ("INNERGRID", (0, 0), (-1, -1), 0.35, line),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6)
+    ]))
+
+    # Specimen image
+
+    try:
+        specimen = Image.open(
+            io.BytesIO(image_bytes)
+        ).convert("RGB")
+
+        iw, ih = specimen.size
+        max_w = 5.4 * cm
+        max_h = 4.8 * cm
+
+        scale = min(max_w / iw, max_h / ih)
+
+        photo = PDFImage(
+            io.BytesIO(image_bytes),
+            width=iw * scale,
+            height=ih * scale
+        )
+
+        photo.hAlign = "CENTER"
+
+    except Exception:
+        photo = Paragraph(
+            "Specimen image unavailable",
+            small_style
+        )
+
+    right_panel = Table(
+        [[photo]],
+        colWidths=[6.0 * cm],
+        rowHeights=[5.0 * cm]
+    )
+
+    right_panel.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+        ("BOX", (0, 0), (-1, -1), 0.6, line),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5)
+    ]))
+
+    top = Table(
+        [[summary_table, right_panel]],
+        colWidths=[9.6 * cm, 6.0 * cm]
+    )
+
+    top.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0)
+    ]))
+
+    story.append(top)
+
+    # Geological observations table
+
+    story.append(Paragraph(
+        "01  |  GEOLOGICAL OBSERVATIONS",
+        section_style
+    ))
+
     table_data = [[
-        Paragraph("<b>Criterion</b>", small_style),
-        Paragraph("<b>Provided observation</b>", small_style)
+        Paragraph("CRITERION", cell_bold),
+        Paragraph("OBSERVATION", cell_bold)
     ]]
 
     for key, value in criteria.items():
+
+        if key == "Image filename":
+            continue
+
         table_data.append([
-            Paragraph(escape(str(key)), small_style),
+            Paragraph(escape(str(key)), cell_bold),
             Paragraph(
                 escape(str(value)).replace("\n", "<br/>"),
-                small_style
+                cell_style
             )
         ])
 
-    criteria_table = Table(
+    observations = Table(
         table_data,
-        colWidths=[4.2 * cm, 12.0 * cm],
-        repeatRows=1
+        colWidths=[5.0 * cm, 10.6 * cm],
+        repeatRows=1,
+        hAlign="LEFT"
     )
 
-    criteria_table.setStyle(
-        TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EDF4")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#17243A")),
-            ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#B8C1CC")),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ("TOPPADDING", (0, 0), (-1, -1), 5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
-        ])
+    observations.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), navy),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [
+            colors.white,
+            colors.HexColor("#F7F9FB")
+        ]),
+        ("GRID", (0, 0), (-1, -1), 0.35, line),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
+    ]))
+
+    story.append(observations)
+
+    story.append(Paragraph(
+        "02  |  AI GEOLOGICAL INTERPRETATION",
+        section_style
+    ))
+
+    story.append(Paragraph(
+        "The following interpretation is generated from the submitted "
+        "specimen image and the observations entered by the user.",
+        small_style
+    ))
+
+    # Convert Gemini Markdown into real PDF headings and bullets
+
+    raw_lines = (
+        str(analysis)
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .split("\n")
     )
 
-    story.extend([
-        criteria_table,
-        Paragraph("AI GEOLOGICAL ANALYSIS", section_style)
-    ])
+    paragraph_lines = []
 
-    safe_analysis = escape(str(analysis))
-    safe_analysis = safe_analysis.replace("\r\n", "\n")
-    safe_analysis = safe_analysis.replace("\r", "\n")
+    def flush_paragraph():
 
-    for block in safe_analysis.split("\n\n"):
-        formatted = block.strip().replace("\n", "<br/>")
+        if paragraph_lines:
 
-        if formatted:
-            story.append(
-                Paragraph(formatted, body_style)
+            content = " ".join(
+                x.strip()
+                for x in paragraph_lines
+                if x.strip()
             )
 
+            if content:
+                story.append(Paragraph(
+                    _pdf_inline_markup(content),
+                    body_style
+                ))
+
+            paragraph_lines.clear()
+
+    for raw in raw_lines:
+
+        line_text = raw.strip()
+
+        if not line_text or line_text in ("---", "***", "___"):
+            flush_paragraph()
+            continue
+
+        heading = re.match(
+            r"^#{1,4}\s+(.+)$",
+            line_text
+        )
+
+        if heading:
+            flush_paragraph()
+            story.append(Paragraph(
+                _pdf_inline_markup(heading.group(1)),
+                section_style
+            ))
+            continue
+
+        bullet = re.match(
+            r"^(?:[-*•])\s+(.+)$",
+            line_text
+        )
+
+        numbered = re.match(
+            r"^(\d+[.)])\s+(.+)$",
+            line_text
+        )
+
+        if bullet:
+
+            flush_paragraph()
+
+            story.append(Paragraph(
+                "•  " + _pdf_inline_markup(bullet.group(1)),
+                bullet_style
+            ))
+
+        elif numbered:
+
+            flush_paragraph()
+
+            story.append(Paragraph(
+                f"<b>{escape(numbered.group(1))}</b>  "
+                f"{_pdf_inline_markup(numbered.group(2))}",
+                bullet_style
+            ))
+
+        else:
+            paragraph_lines.append(line_text)
+
+    flush_paragraph()
+
+    # Scientific disclaimer
+
+    disclaimer = (
+        "<b>Scientific limitation:</b> This report is an AI-assisted "
+        "preliminary interpretation based on a digital image and "
+        "user-provided observations. A photograph cannot confirm exact "
+        "mineral composition, hardness, or geological origin. Field "
+        "examination, thin-section petrography and appropriate laboratory "
+        "tests are required for definitive identification. KNN model "
+        "score is not a measure of geological certainty."
+    )
+
+    disclaimer_box = Table(
+        [[Paragraph(disclaimer, small_style)]],
+        colWidths=[15.6 * cm]
+    )
+
+    disclaimer_box.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), pale),
+        ("BOX", (0, 0), (-1, -1), 0.7, line),
+        ("LINEBEFORE", (0, 0), (0, 0), 2.5, blue),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8)
+    ]))
+
     story.extend([
+        Spacer(1, 8),
+        Paragraph("03  |  SCIENTIFIC NOTE", section_style),
+        disclaimer_box,
         Spacer(1, 14),
-        SignatureFlowable()
+        Paragraph("PROJECT AUTHENTICATION", section_style),
+        Paragraph(
+            "GMH Academic Project  •  Geologie Miniere et Hydrique Energetique",
+            small_style
+        ),
+        Spacer(1, 5),
+        KeepTogether([SignatureFlowable()])
     ])
 
-    doc.build(story)
+    doc.build(
+        story,
+        onFirstPage=_draw_report_page,
+        onLaterPages=_draw_report_page
+    )
 
     return buffer.getvalue()
 
@@ -214,10 +520,8 @@ class SignatureFlowable(Flowable):
     def draw(self):
 
         c = self.canv
-
         navy = colors.HexColor("#17243A")
         stamp_blue = colors.HexColor("#243F70")
-
         slot_width = self.width / 2
 
         names = [
@@ -230,60 +534,25 @@ class SignatureFlowable(Flowable):
             center = slot_width * (index + 0.5)
 
             c.saveState()
-
             c.setFillColor(navy)
             c.setFont("Times-Italic", 17)
-
-            c.drawCentredString(
-                center,
-                67,
-                name
-            )
+            c.drawCentredString(center, 67, name)
 
             c.setStrokeColor(navy)
             c.setLineWidth(1.35)
             c.setLineCap(1)
 
             path = c.beginPath()
-
             path.moveTo(center - 68, 56)
-
-            path.curveTo(
-                center - 58, 83,
-                center - 43, 86,
-                center - 38, 59
-            )
-
-            path.curveTo(
-                center - 34, 39,
-                center - 19, 44,
-                center - 7, 59
-            )
-
-            path.curveTo(
-                center + 5, 74,
-                center + 17, 76,
-                center + 27, 57
-            )
-
-            path.curveTo(
-                center + 38, 39,
-                center + 51, 46,
-                center + 45, 60
-            )
-
-            path.curveTo(
-                center + 39, 75,
-                center + 59, 72,
-                center + 69, 57
-            )
-
+            path.curveTo(center - 58, 83, center - 43, 86, center - 38, 59)
+            path.curveTo(center - 34, 39, center - 19, 44, center - 7, 59)
+            path.curveTo(center + 5, 74, center + 17, 76, center + 27, 57)
+            path.curveTo(center + 38, 39, center + 51, 46, center + 45, 60)
+            path.curveTo(center + 39, 75, center + 59, 72, center + 69, 57)
             c.drawPath(path)
 
             underline = c.beginPath()
-
             underline.moveTo(center - 61, 36)
-
             underline.curveTo(
                 center - 18, 29,
                 center + 29, 30,
@@ -295,16 +564,12 @@ class SignatureFlowable(Flowable):
 
             c.setFillColor(colors.HexColor("#333333"))
             c.setFont("Helvetica-Bold", 7.5)
-
-            c.drawCentredString(
-                center,
-                17,
-                name.upper()
-            )
+            c.drawCentredString(center, 17, name.upper())
 
             c.restoreState()
 
-        # GMH stamp over both signatures
+        # GMH seal stamped over both signatures
+
         c.saveState()
 
         try:
@@ -316,69 +581,26 @@ class SignatureFlowable(Flowable):
         cx = self.width / 2
         cy = 62
 
-        outer_radius = 51
-        inner_radius = 46
-
         c.setStrokeColor(stamp_blue)
         c.setFillColor(stamp_blue)
         c.setLineWidth(2.0)
-
-        c.circle(
-            cx,
-            cy,
-            outer_radius,
-            stroke=1,
-            fill=0
-        )
+        c.circle(cx, cy, 51, stroke=1, fill=0)
 
         c.setLineWidth(0.9)
-
-        c.circle(
-            cx,
-            cy,
-            inner_radius,
-            stroke=1,
-            fill=0
-        )
+        c.circle(cx, cy, 46, stroke=1, fill=0)
 
         c.setFont("Helvetica-Bold", 6.4)
-
-        c.drawCentredString(
-            cx,
-            cy + 32,
-            "GEOLOGIE MINIERE"
-        )
-
-        c.drawCentredString(
-            cx,
-            cy - 35,
-            "ET HYDRIQUE ENERGETIQUE"
-        )
+        c.drawCentredString(cx, cy + 32, "GEOLOGIE MINIERE")
+        c.drawCentredString(cx, cy - 35, "ET HYDRIQUE ENERGETIQUE")
 
         c.setFont("Helvetica-Bold", 24)
-
-        c.drawCentredString(
-            cx,
-            cy - 7,
-            "GMH"
-        )
+        c.drawCentredString(cx, cy - 7, "GMH")
 
         c.setLineWidth(0.8)
-
-        c.line(
-            cx - 23,
-            cy - 14,
-            cx + 23,
-            cy - 14
-        )
+        c.line(cx - 23, cy - 14, cx + 23, cy - 14)
 
         c.setFont("Helvetica-Bold", 5.8)
-
-        c.drawCentredString(
-            cx,
-            cy + 18,
-            "ACADEMIC PROJECT"
-        )
+        c.drawCentredString(cx, cy + 18, "ACADEMIC PROJECT")
 
         c.restoreState()
 
@@ -403,21 +625,17 @@ if "analysis_history" not in st.session_state:
 
 st.markdown("""
 <style>
-
 .stApp {
     background-color: white;
     color: #111111;
 }
-
 header {
     visibility: hidden;
 }
-
 .block-container {
     padding-top: 1.5rem;
     max-width: 1150px;
 }
-
 .hero {
     background: #111111;
     color: white;
@@ -425,28 +643,23 @@ header {
     border-radius: 18px;
     text-align: center;
 }
-
 .hero h1 {
     color: white;
     font-size: 42px;
     letter-spacing: 3px;
 }
-
 .hero p {
     color: #dddddd;
 }
-
 .rock-card {
     border: 1px solid #cccccc;
     border-radius: 12px;
     padding: 15px;
     text-align: center;
 }
-
 .rock-card h4 {
     color: #111111;
 }
-
 .stButton button,
 .stFormSubmitButton button {
     background: #111111;
@@ -457,17 +670,14 @@ header {
     min-height: 48px;
     font-weight: bold;
 }
-
 .stButton button:hover,
 .stFormSubmitButton button:hover {
     background: #444444;
     color: white;
 }
-
 footer {
     visibility: hidden;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -478,24 +688,18 @@ footer {
 
 @st.cache_resource
 def load_models():
-
     model = joblib.load("knn_model.pkl")
     scaler = joblib.load("scaler.pkl")
-
     return model, scaler
 
 
 try:
-
     knn_model, scaler = load_models()
-
 except Exception as e:
-
     st.error(
         "The analysis service could not be initialized. "
         "Please contact the administrator."
     )
-
     st.stop()
 
 
@@ -524,7 +728,6 @@ st.markdown("### THREE MAIN TYPES OF ROCKS")
 c1, c2, c3 = st.columns(3)
 
 with c1:
-
     st.html("""
     <div class="rock-card">
         <h4>IGNEOUS</h4>
@@ -533,7 +736,6 @@ with c1:
     """)
 
 with c2:
-
     st.html("""
     <div class="rock-card">
         <h4>METAMORPHIC</h4>
@@ -542,7 +744,6 @@ with c2:
     """)
 
 with c3:
-
     st.html("""
     <div class="rock-card">
         <h4>SEDIMENTARY</h4>
@@ -556,7 +757,6 @@ with c3:
 # ==========================================
 
 st.write("")
-
 st.markdown("### 1. UPLOAD ROCK IMAGE")
 
 uploaded_file = st.file_uploader(
@@ -573,606 +773,3 @@ if uploaded_file is not None:
         caption="Uploaded Rock Image",
         width=400
     )
-
-
-# ==========================================
-# GEOLOGICAL CRITERIA
-# ==========================================
-
-st.write("")
-
-st.markdown("### 2. GEOLOGICAL CRITERIA")
-
-st.write(
-    "Select the characteristics that best describe your rock. "
-    "If a characteristic is unknown, leave it as Not specified."
-)
-
-with st.form("rock_analysis_form"):
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        color = st.selectbox(
-            "Color",
-            [
-                "Not specified",
-                "White",
-                "Black",
-                "Dark grey",
-                "Light grey",
-                "Brown",
-                "Red",
-                "Pink",
-                "Green",
-                "Yellow",
-                "Orange",
-                "Blue",
-                "Purple",
-                "Multicolored"
-            ]
-        )
-
-    with col2:
-
-        texture = st.selectbox(
-            "Texture",
-            [
-                "Not specified",
-                "Fine-grained",
-                "Medium-grained",
-                "Coarse-grained",
-                "Glassy",
-                "Crystalline",
-                "Granular",
-                "Porphyritic",
-                "Vesicular",
-                "Aphanitic",
-                "Phaneritic",
-                "Foliated",
-                "Non-foliated",
-                "Banded",
-                "Layered",
-                "Massive",
-                "Clastic",
-                "Fossiliferous"
-            ]
-        )
-
-    with col1:
-
-        grain_size = st.selectbox(
-            "Grain Size",
-            [
-                "Not specified",
-                "Very fine",
-                "Fine",
-                "Medium",
-                "Coarse",
-                "Very coarse",
-                "Microscopic",
-                "Variable grain size"
-            ]
-        )
-
-    with col2:
-
-        minerals = st.multiselect(
-            "Visible Minerals",
-            [
-                "Quartz",
-                "Feldspar",
-                "Potassium feldspar",
-                "Plagioclase",
-                "Biotite",
-                "Muscovite",
-                "Amphibole",
-                "Pyroxene",
-                "Olivine",
-                "Calcite",
-                "Dolomite",
-                "Gypsum",
-                "Halite",
-                "Garnet",
-                "Chlorite",
-                "Epidote",
-                "Andalusite",
-                "Kyanite",
-                "Sillimanite",
-                "Magnetite",
-                "Hematite",
-                "Clay minerals",
-                "Not identified"
-            ]
-        )
-
-    with col1:
-
-        hardness = st.selectbox(
-            "Hardness (Mohs)",
-            [
-                "Not specified",
-                "Very soft (1-2)",
-                "Soft (2-3)",
-                "Medium (3-5)",
-                "Hard (5-6)",
-                "Very hard (6-7)",
-                "Extremely hard (7-10)"
-            ]
-        )
-
-    with col2:
-
-        structure = st.selectbox(
-            "Geological Structure",
-            [
-                "Not specified",
-                "Massive",
-                "Foliated",
-                "Schistosity",
-                "Gneissic banding",
-                "Bedding",
-                "Stratified",
-                "Cross-bedding",
-                "Fractured",
-                "Jointed",
-                "Vesicular",
-                "Amygdaloidal",
-                "Folded",
-                "Faulted",
-                "Laminated",
-                "Porous"
-            ]
-        )
-
-    with col1:
-
-        acid_reaction = st.selectbox(
-            "Reaction with Dilute HCl",
-            [
-                "Not tested",
-                "Strong effervescence",
-                "Weak effervescence",
-                "No visible reaction"
-            ]
-        )
-
-    with col2:
-
-        magnetism = st.selectbox(
-            "Magnetic Properties",
-            [
-                "Not tested",
-                "Magnetic",
-                "Weakly magnetic",
-                "Non-magnetic"
-            ]
-        )
-
-    with col1:
-
-        geological_setting = st.selectbox(
-            "Geological Setting",
-            [
-                "Not specified",
-                "Volcanic environment",
-                "Plutonic environment",
-                "Sedimentary basin",
-                "River environment",
-                "Marine environment",
-                "Desert environment",
-                "Metamorphic region",
-                "Contact metamorphic aureole",
-                "Mountain belt",
-                "Hydrothermal environment"
-            ]
-        )
-
-    with col2:
-
-        fossils = st.selectbox(
-            "Fossils",
-            [
-                "Not specified",
-                "Fossils present",
-                "No visible fossils",
-                "Possible fossil fragments"
-            ]
-        )
-
-    additional_observations = st.text_area(
-        "Additional Observations",
-        placeholder=(
-            "Describe other visible characteristics, "
-            "such as fractures, veins, weathering or special features..."
-        )
-    )
-
-    st.write("")
-
-    analyze = st.form_submit_button(
-        "ANALYZE ROCK",
-        use_container_width=True
-    )
-
-
-# ==========================================
-# ANALYSIS
-# ==========================================
-
-if analyze:
-
-    if uploaded_file is None:
-
-        st.warning(
-            "Please upload a rock image before starting the analysis."
-        )
-
-    else:
-
-        with st.spinner("Analyzing your rock. Please wait..."):
-
-            try:
-
-                # STEP 1: KNN CLASSIFICATION
-
-                img = np.array(image)
-
-                img = cv2.cvtColor(
-                    img,
-                    cv2.COLOR_RGB2BGR
-                )
-
-                # Original KNN feature extraction preserved
-                img = cv2.resize(img, (128, 128))
-
-                hsv = cv2.cvtColor(
-                    img,
-                    cv2.COLOR_BGR2HSV
-                )
-
-                hist = cv2.calcHist(
-                    [hsv],
-                    [0, 1, 2],
-                    None,
-                    [8, 8, 8],
-                    [0, 180, 0, 256, 0, 256]
-                )
-
-                hist = cv2.normalize(
-                    hist,
-                    hist
-                ).flatten()
-
-                features = hist.reshape(1, -1)
-
-                features_scaled = scaler.transform(
-                    features
-                )
-
-                knn_prediction = knn_model.predict(
-                    features_scaled
-                )[0]
-
-                probabilities = knn_model.predict_proba(
-                    features_scaled
-                )[0]
-
-                confidence = float(
-                    np.max(probabilities) * 100
-                )
-
-                # STEP 2: COLLECT CRITERIA
-
-                criteria = {
-                    "Color": color,
-                    "Texture": texture,
-                    "Grain size": grain_size,
-                    "Visible minerals": (
-                        ", ".join(minerals)
-                        if minerals
-                        else "Not specified"
-                    ),
-                    "Hardness": hardness,
-                    "Geological structure": structure,
-                    "Reaction with dilute HCl": acid_reaction,
-                    "Magnetic properties": magnetism,
-                    "Geological setting": geological_setting,
-                    "Fossils": fossils,
-                    "Additional observations": (
-                        additional_observations.strip()
-                        if additional_observations.strip()
-                        else "Not specified"
-                    )
-                }
-
-                criteria_text = "\n".join(
-                    f"- {key}: {value}"
-                    for key, value in criteria.items()
-                )
-
-                # STEP 3: GEMINI GEOLOGICAL ANALYSIS
-
-                api_key = st.secrets["GEMINI_API_KEY"]
-
-                client = genai.Client(
-                    api_key=api_key
-                )
-
-                model_name = st.secrets.get(
-                    "GEMINI_MODEL",
-                    "gemini-3.1-flash-lite"
-                )
-
-                prompt = f"""
-You are ABDEL AI, a professional geological rock analysis assistant
-for the GMH Rock Classification academic project.
-
-Analyze the uploaded rock image and all the geological criteria below.
-
-GEOLOGICAL CRITERIA:
-
-{criteria_text}
-
-YOUR TASK:
-
-Provide a complete, structured geological analysis in English.
-
-1. ROCK IDENTIFICATION
-- Give the most likely rock name.
-- Give alternative possible rock names when appropriate.
-- Explain the identification.
-
-2. ROCK FAMILY
-- Identify the most likely family:
-  Igneous, Sedimentary or Metamorphic.
-- Explain the geological evidence.
-
-3. VISUAL DESCRIPTION
-- Analyze color.
-- Analyze texture.
-- Analyze grain size.
-- Describe visible structures and patterns.
-
-4. MINERALOGICAL ANALYSIS
-- Discuss minerals that may be present.
-- Explain which observations support the mineral interpretation.
-- Clearly distinguish visible evidence from assumptions.
-
-5. GEOLOGICAL CLASSIFICATION
-- Explain the possible geological formation.
-- If Igneous, discuss possible intrusive or extrusive origin.
-- If Sedimentary, discuss possible sedimentary processes.
-- If Metamorphic, discuss possible metamorphic processes.
-
-6. FINAL GEOLOGICAL CONCLUSION
-- Give the most likely identification.
-- Summarize the strongest supporting criteria.
-- State the level of certainty qualitatively.
-
-7. RECOMMENDATIONS
-- Suggest useful additional observations or laboratory tests.
-- Explain what would help confirm the identification.
-
-IMPORTANT SCIENTIFIC RULES:
-
-- Do not invent observations.
-- Do not claim that uncertain minerals are confirmed.
-- Image analysis cannot reliably establish exact mineral composition.
-- Hardness cannot be measured from an image.
-- Do not treat KNN confidence as geological certainty.
-- If information is insufficient, clearly explain the limitations.
-- Treat user-entered criteria as observations supplied by the user,
-  not as independently verified facts.
-
-Use clear headings, detailed explanations and professional geological
-vocabulary. Make the analysis understandable to a geology student.
-"""
-
-                image_bytes = uploaded_file.getvalue()
-
-                mime_type = (
-                    uploaded_file.type
-                    or "image/jpeg"
-                )
-
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=[
-                        prompt,
-                        types.Part.from_bytes(
-                            data=image_bytes,
-                            mime_type=mime_type
-                        )
-                    ]
-                )
-
-                # STEP 4: DISPLAY RESULTS
-
-                st.success(
-                    "Rock analysis completed successfully!"
-                )
-
-                if response.text:
-
-                    st.session_state.analysis_history.append({
-                        "Date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        "Rock family": str(knn_prediction),
-                        "Image": uploaded_file.name,
-                        "Criteria": criteria.copy(),
-                        "Analysis": response.text
-                    })
-
-                    st.markdown("---")
-
-                    st.markdown(
-                        "## GEOLOGICAL ANALYSIS RESULT"
-                    )
-
-                    st.markdown(response.text)
-
-                    # PDF generation handled separately
-                    try:
-
-                        pdf_file = create_geological_pdf(
-                            image_bytes=image_bytes,
-                            criteria=criteria,
-                            prediction=knn_prediction,
-                            confidence=confidence,
-                            analysis=response.text
-                        )
-
-                        st.write("")
-
-                        st.download_button(
-                            label="DOWNLOAD GEOLOGICAL REPORT PDF",
-                            data=pdf_file,
-                            file_name="GMH_Geological_Analysis_Report.pdf",
-                            mime="application/pdf",
-                            use_container_width=True
-                        )
-
-                    except Exception as pdf_error:
-
-                        st.error(
-                            f"PDF generation failed: {pdf_error}"
-                        )
-
-                else:
-
-                    st.warning(
-                        "The analysis returned an empty result. Please try again."
-                    )
-
-            except KeyError:
-
-                st.error(
-                    "GEMINI_API_KEY is missing. "
-                    "Please check Streamlit Secrets."
-                )
-
-            except Exception as e:
-
-                st.error(
-                    "We could not complete the analysis. "
-                    "Please try again in a moment."
-                )
-
-                st.exception(e)
-
-
-# ==========================================
-# ANALYSIS HISTORY, STATISTICS AND CSV EXPORT
-# ==========================================
-
-st.markdown("---")
-
-st.markdown("## ANALYSIS HISTORY")
-
-history = st.session_state.analysis_history
-
-if history:
-
-    total_analyses = len(history)
-
-    family_counts = {
-        "Igneous": sum(
-            1 for item in history
-            if item["Rock family"] == "Igneous"
-        ),
-        "Sedimentary": sum(
-            1 for item in history
-            if item["Rock family"] == "Sedimentary"
-        ),
-        "Metamorphic": sum(
-            1 for item in history
-            if item["Rock family"] == "Metamorphic"
-        )
-    }
-
-    st.markdown("### STATISTICS")
-
-    stat1, stat2, stat3, stat4 = st.columns(4)
-
-    stat1.metric("Total analyses", total_analyses)
-    stat2.metric("Igneous", family_counts["Igneous"])
-    stat3.metric("Sedimentary", family_counts["Sedimentary"])
-    stat4.metric("Metamorphic", family_counts["Metamorphic"])
-
-    st.markdown("### PREVIOUS ANALYSES")
-
-    history_table = [
-        {
-            "Date": item["Date"],
-            "Rock family": item["Rock family"],
-            "Image": item["Image"]
-        }
-        for item in reversed(history)
-    ]
-
-    st.dataframe(
-        history_table,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    csv_buffer = io.StringIO()
-
-    csv_fields = [
-        "Date",
-        "Rock family",
-        "Image",
-        "Criteria",
-        "Analysis"
-    ]
-
-    writer = csv.DictWriter(
-        csv_buffer,
-        fieldnames=csv_fields
-    )
-
-    writer.writeheader()
-
-    for item in history:
-
-        writer.writerow({
-            "Date": item["Date"],
-            "Rock family": item["Rock family"],
-            "Image": item["Image"],
-            "Criteria": " | ".join(
-                f"{key}: {value}"
-                for key, value in item["Criteria"].items()
-            ),
-            "Analysis": item["Analysis"]
-        })
-
-    st.download_button(
-        label="DOWNLOAD ANALYSIS HISTORY (CSV)",
-        data="\ufeff" + csv_buffer.getvalue(),
-        file_name="GMH_Analysis_History.csv",
-        mime="text/csv",
-        use_container_width=True
-    )
-
-else:
-
-    st.info(
-        "No analyses have been completed in this session yet."
-    )
-
-
-# ==========================================
-# FOOTER
-# ==========================================
-
-st.markdown("---")
-
-st.markdown("### GMH")
-st.markdown("**Academic Project**")
-
-st.markdown(
-    "**Project members:** Abdeljalil Echiadmi and Walid Et-tatta"
-)
-
-st.caption("AI-Assisted Rock Classification")
