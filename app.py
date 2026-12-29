@@ -1,3 +1,4 @@
+
 import streamlit as st
 import cv2
 import numpy as np
@@ -200,7 +201,7 @@ with left:
 
     else:
         st.info(
-            "No image uploaded. You can still request a text-based Gemini analysis."
+            "No image uploaded. You can still request a text-based ABDEL AI analysis."
         )
 
 
@@ -271,8 +272,8 @@ with right:
     )
 
 
-    # GEMINI ANALYSIS
-    if st.button("ANALYZE WITH GEMINI AI"):
+    # ABDEL AI ANALYSIS
+    if st.button("ANALYZE WITH ABDEL AI"):
 
         criteria = {
             "Color": rock_color,
@@ -331,6 +332,8 @@ with right:
                 prompt = f"""
 You are a careful geology assistant helping with the GMH Rock Classification project.
 
+Your assistant name is ABDEL AI.
+
 User-provided geological criteria:
 {criteria_text}
 
@@ -367,7 +370,7 @@ If the information is insufficient, clearly say what is missing.
                     )
 
                 with st.spinner(
-                    "Gemini is analyzing the rock information..."
+                    "ABDEL AI is analyzing the rock information..."
                 ):
 
                     response = client.models.generate_content(
@@ -375,10 +378,10 @@ If the information is insufficient, clearly say what is missing.
                         contents=contents
                     )
 
-                st.markdown("### GEMINI GEOLOGICAL ANALYSIS")
+                st.markdown("### ABDEL AI GEOLOGICAL ANALYSIS")
 
                 st.write(
-                    response.text or "Gemini returned an empty response."
+                    response.text or "ABDEL AI returned an empty response."
                 )
 
             except KeyError:
@@ -390,7 +393,7 @@ If the information is insufficient, clearly say what is missing.
 
             except Exception as e:
 
-                st.error(f"Gemini API error: {e}")
+                st.error(f"ABDEL AI API error: {e}")
 
 
 # Footer
