@@ -1,8 +1,8 @@
-streamlit
+streamlit>=1.40,<2
 opencv-python-headless
 numpy
 joblib
 Pillow
-scikit-learn
+scikit-learn==1.6.1
 google-genai
 reportlab
