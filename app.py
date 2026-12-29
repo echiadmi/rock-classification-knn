@@ -7,20 +7,29 @@ from PIL import Image
 from google import genai
 from google.genai import types
 
+# ==========================================
+# PAGE CONFIGURATION
+# ==========================================
+
 st.set_page_config(
     page_title="GMH | Rock Classification",
     page_icon="🪨",
     layout="wide"
 )
 
-# Black & white design
+# ==========================================
+# DESIGN - BLACK & WHITE
+# ==========================================
+
 st.markdown("""
 <style>
 .stApp {
-    background: #ffffff;
+    background-color: white;
     color: #111111;
 }
-header {visibility: hidden;}
+header {
+    visibility: hidden;
+}
 .block-container {
     padding-top: 1.5rem;
     max-width: 1150px;
@@ -37,12 +46,8 @@ header {visibility: hidden;}
     font-size: 42px;
     letter-spacing: 3px;
 }
-.hero p {color: #dddddd;}
-.section {
-    border: 1px solid #222222;
-    border-radius: 15px;
-    padding: 22px;
-    background: white;
+.hero p {
+    color: #dddddd;
 }
 .rock-card {
     border: 1px solid #cccccc;
@@ -50,26 +55,35 @@ header {visibility: hidden;}
     padding: 15px;
     text-align: center;
 }
-.rock-card h4 {color: #111111;}
-footer {visibility: hidden;}
-.stButton button {
+.rock-card h4 {
+    color: #111111;
+}
+.stButton button,
+.stFormSubmitButton button {
     background: #111111;
     color: white;
     border-radius: 10px;
     border: 1px solid black;
     width: 100%;
-    height: 48px;
+    min-height: 48px;
     font-weight: bold;
 }
-.stButton button:hover {
+.stButton button:hover,
+.stFormSubmitButton button:hover {
     background: #444444;
     color: white;
+}
+footer {
+    visibility: hidden;
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# Load trained model
+# ==========================================
+# LOAD KNN MODEL AND SCALER
+# ==========================================
+
 @st.cache_resource
 def load_models():
     model = joblib.load("knn_model.pkl")
@@ -79,12 +93,15 @@ def load_models():
 
 try:
     knn_model, scaler = load_models()
-except Exception:
-    st.error("Unable to load the trained model. Check model files.")
+except Exception as e:
+    st.error(f"Unable to load KNN model: {e}")
     st.stop()
 
 
-# Header
+# ==========================================
+# HEADER
+# ==========================================
+
 st.markdown("""
 <div class="hero">
     <h2>GMH</h2>
@@ -97,306 +114,548 @@ st.markdown("""
 st.write("")
 
 
-# Rock types
+# ==========================================
+# ROCK FAMILIES
+# ==========================================
+
 st.markdown("### THREE MAIN TYPES OF ROCKS")
 
 c1, c2, c3 = st.columns(3)
 
 with c1:
-    st.markdown(
-        '<div class="rock-card"><h4>IGNEOUS</h4>'
-        '<p>Formed from cooled magma or lava.</p></div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("""
+    <div class="rock-card">
+        <h4>IGNEOUS</h4>
+        <p>Formed from cooled magma or lava.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
 with c2:
-    st.markdown(
-        '<div class="rock-card"><h4>METAMORPHIC</h4>'
-        '<p>Changed by heat and pressure.</p></div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("""
+    <div class="rock-card">
+        <h4>METAMORPHIC</h4>
+        <p>Changed by heat and pressure.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
 with c3:
-    st.markdown(
-        '<div class="rock-card"><h4>SEDIMENTARY</h4>'
-        '<p>Formed from accumulated sediments.</p></div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("""
+    <div class="rock-card">
+        <h4>SEDIMENTARY</h4>
+        <p>Formed from accumulated sediments.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
 
-# Image upload
+# ==========================================
+# IMAGE UPLOAD
+# ==========================================
+
 st.write("")
-st.markdown("### ROCK IDENTIFICATION")
-st.write(
-    "Upload an image of a rock and let our KNN model predict its type."
-)
+st.markdown("### 1. UPLOAD ROCK IMAGE")
 
 uploaded_file = st.file_uploader(
-    "Choose a rock image (optional if you enter geological criteria)",
+    "Choose a rock image",
     type=["jpg", "jpeg", "png"]
 )
 
+if uploaded_file is not None:
+    image = Image.open(uploaded_file).convert("RGB")
 
-# Geological criteria
+    st.image(
+        image,
+        caption="Uploaded Rock Image",
+        width=400
+    )
+
+
+# ==========================================
+# GEOLOGICAL CRITERIA
+# ==========================================
+
 st.write("")
-st.markdown("### GEOLOGICAL CRITERIA")
+st.markdown("### 2. GEOLOGICAL CRITERIA")
+
 st.write(
-    "Upload a rock image, enter its visible characteristics, or provide both."
+    "Select the characteristics that best describe your rock. "
+    "If a characteristic is unknown, leave it as Not specified."
 )
 
-left, right = st.columns([1, 1])
+with st.form("rock_analysis_form"):
 
-image_bytes = None
-image_type = None
+    col1, col2 = st.columns(2)
 
-
-# LEFT SIDE: IMAGE AND KNN
-with left:
-
-    st.markdown("#### ROCK IMAGE")
-
-    if uploaded_file:
-
-        image = Image.open(uploaded_file).convert("RGB")
-        image_bytes = uploaded_file.getvalue()
-        image_type = uploaded_file.type or "image/jpeg"
-
-        st.image(
-            image,
-            caption="Your Rock Image",
-            use_container_width=True
+    # COLOR
+    with col1:
+        color = st.selectbox(
+            "Color",
+            [
+                "Not specified",
+                "White",
+                "Black",
+                "Dark grey",
+                "Light grey",
+                "Brown",
+                "Red",
+                "Pink",
+                "Green",
+                "Yellow",
+                "Orange",
+                "Blue",
+                "Purple",
+                "Multicolored"
+            ]
         )
 
-        if st.button("CLASSIFY ROCK WITH KNN"):
+    # TEXTURE
+    with col2:
+        texture = st.selectbox(
+            "Texture",
+            [
+                "Not specified",
+                "Fine-grained",
+                "Medium-grained",
+                "Coarse-grained",
+                "Glassy",
+                "Crystalline",
+                "Granular",
+                "Porphyritic",
+                "Vesicular",
+                "Aphanitic",
+                "Phaneritic",
+                "Foliated",
+                "Non-foliated",
+                "Banded",
+                "Layered",
+                "Massive",
+                "Clastic",
+                "Fossiliferous"
+            ]
+        )
 
-            with st.spinner("KNN is analyzing the rock image..."):
+    # GRAIN SIZE
+    with col1:
+        grain_size = st.selectbox(
+            "Grain Size",
+            [
+                "Not specified",
+                "Very fine",
+                "Fine",
+                "Medium",
+                "Coarse",
+                "Very coarse",
+                "Microscopic",
+                "Variable grain size"
+            ]
+        )
+
+    # MINERALS
+    with col2:
+        minerals = st.multiselect(
+            "Visible Minerals",
+            [
+                "Quartz",
+                "Feldspar",
+                "Potassium feldspar",
+                "Plagioclase",
+                "Biotite",
+                "Muscovite",
+                "Amphibole",
+                "Pyroxene",
+                "Olivine",
+                "Calcite",
+                "Dolomite",
+                "Gypsum",
+                "Halite",
+                "Garnet",
+                "Chlorite",
+                "Epidote",
+                "Andalusite",
+                "Kyanite",
+                "Sillimanite",
+                "Magnetite",
+                "Hematite",
+                "Clay minerals",
+                "Not identified"
+            ]
+        )
+
+    # HARDNESS
+    with col1:
+        hardness = st.selectbox(
+            "Hardness (Mohs)",
+            [
+                "Not specified",
+                "Very soft (1-2)",
+                "Soft (2-3)",
+                "Medium (3-5)",
+                "Hard (5-6)",
+                "Very hard (6-7)",
+                "Extremely hard (7-10)"
+            ]
+        )
+
+    # STRUCTURE
+    with col2:
+        structure = st.selectbox(
+            "Geological Structure",
+            [
+                "Not specified",
+                "Massive",
+                "Foliated",
+                "Schistosity",
+                "Gneissic banding",
+                "Bedding",
+                "Stratified",
+                "Cross-bedding",
+                "Fractured",
+                "Jointed",
+                "Vesicular",
+                "Amygdaloidal",
+                "Folded",
+                "Faulted",
+                "Laminated",
+                "Porous"
+            ]
+        )
+
+    # ACID REACTION
+    with col1:
+        acid_reaction = st.selectbox(
+            "Reaction with Dilute HCl",
+            [
+                "Not tested",
+                "Strong effervescence",
+                "Weak effervescence",
+                "No visible reaction"
+            ]
+        )
+
+    # MAGNETISM
+    with col2:
+        magnetism = st.selectbox(
+            "Magnetic Properties",
+            [
+                "Not tested",
+                "Magnetic",
+                "Weakly magnetic",
+                "Non-magnetic"
+            ]
+        )
+
+    # GEOLOGICAL SETTING
+    with col1:
+        geological_setting = st.selectbox(
+            "Geological Setting",
+            [
+                "Not specified",
+                "Volcanic environment",
+                "Plutonic environment",
+                "Sedimentary basin",
+                "River environment",
+                "Marine environment",
+                "Desert environment",
+                "Metamorphic region",
+                "Contact metamorphic aureole",
+                "Mountain belt",
+                "Hydrothermal environment"
+            ]
+        )
+
+    # OBSERVATIONS
+    with col2:
+        fossils = st.selectbox(
+            "Fossils",
+            [
+                "Not specified",
+                "Fossils present",
+                "No visible fossils",
+                "Possible fossil fragments"
+            ]
+        )
+
+    additional_observations = st.text_area(
+        "Additional Observations",
+        placeholder=(
+            "Describe other visible characteristics, "
+            "such as fractures, veins, weathering or special features..."
+        )
+    )
+
+    st.write("")
+
+    analyze = st.form_submit_button(
+        "ANALYZE WITH ABDEL AI",
+        use_container_width=True
+    )
+
+
+# ==========================================
+# ANALYSIS
+# ==========================================
+
+if analyze:
+
+    if uploaded_file is None:
+        st.warning(
+            "Please upload a rock image before starting the analysis."
+        )
+
+    else:
+
+        with st.spinner(
+            "ABDEL AI is analyzing your rock..."
+        ):
+
+            try:
+
+                # ----------------------------------
+                # STEP 1: KNN CLASSIFICATION
+                # ----------------------------------
 
                 img = np.array(image)
-                img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+
+                img = cv2.cvtColor(
+                    img,
+                    cv2.COLOR_RGB2BGR
+                )
+
+                # Preserve the original feature extraction
                 img = cv2.resize(img, (128, 128))
 
-                hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+                hsv = cv2.cvtColor(
+                    img,
+                    cv2.COLOR_BGR2HSV
+                )
 
                 hist = cv2.calcHist(
-                    [hsv], [0, 1, 2], None,
+                    [hsv],
+                    [0, 1, 2],
+                    None,
                     [8, 8, 8],
                     [0, 180, 0, 256, 0, 256]
                 )
 
-                hist = cv2.normalize(hist, hist).flatten()
+                hist = cv2.normalize(
+                    hist,
+                    hist
+                ).flatten()
 
                 features = hist.reshape(1, -1)
-                features_scaled = scaler.transform(features)
 
-                prediction = knn_model.predict(features_scaled)[0]
+                features_scaled = scaler.transform(
+                    features
+                )
+
+                knn_prediction = knn_model.predict(
+                    features_scaled
+                )[0]
 
                 probabilities = knn_model.predict_proba(
                     features_scaled
                 )[0]
 
-                confidence = float(np.max(probabilities)) * 100
+                confidence = float(
+                    np.max(probabilities) * 100
+                )
 
-                st.session_state["gmh_prediction"] = str(prediction)
-                st.session_state["gmh_confidence"] = confidence
+                # ----------------------------------
+                # STEP 2: COLLECT CRITERIA
+                # ----------------------------------
 
-    else:
-        st.info(
-            "No image uploaded. You can still request a text-based ABDEL AI analysis."
-        )
+                criteria = {
+                    "Color": color,
+                    "Texture": texture,
+                    "Grain size": grain_size,
+                    "Visible minerals": (
+                        ", ".join(minerals)
+                        if minerals
+                        else "Not specified"
+                    ),
+                    "Hardness": hardness,
+                    "Geological structure": structure,
+                    "Reaction with dilute HCl": acid_reaction,
+                    "Magnetic properties": magnetism,
+                    "Geological setting": geological_setting,
+                    "Fossils": fossils,
+                    "Additional observations": (
+                        additional_observations.strip()
+                        if additional_observations.strip()
+                        else "Not specified"
+                    )
+                }
 
+                criteria_text = "\n".join(
+                    f"- {key}: {value}"
+                    for key, value in criteria.items()
+                )
 
-    # KNN result
-    if st.session_state.get("gmh_prediction"):
-
-        st.success("KNN classification completed!")
-
-        st.markdown(
-            f"## {st.session_state['gmh_prediction'].upper()}"
-        )
-
-        st.write(
-            f"KNN confidence: **{st.session_state['gmh_confidence']:.2f}%**"
-        )
-
-        st.caption(
-            "Confidence represents the proportion of KNN neighbors voting "
-            "for this class; it is not a guarantee of correctness."
-        )
-
-    elif uploaded_file is None:
-
-        st.caption(
-            "KNN image classification requires an uploaded image."
-        )
-
-
-# RIGHT SIDE: GEOLOGICAL CRITERIA
-with right:
-
-    st.markdown("#### ENTER ROCK CHARACTERISTICS")
-
-    rock_color = st.text_input(
-        "Color",
-        placeholder="Example: dark grey, white, reddish..."
-    )
-
-    rock_texture = st.text_input(
-        "Texture",
-        placeholder="Example: rough, smooth, glassy, porous..."
-    )
-
-    grain_size = st.text_input(
-        "Grain size",
-        placeholder="Example: fine-grained, medium, coarse..."
-    )
-
-    minerals = st.text_input(
-        "Visible minerals",
-        placeholder="Example: quartz, feldspar, mica (if known)..."
-    )
-
-    hardness = st.text_input(
-        "Hardness",
-        placeholder="Example: soft, hard, scratches glass, unknown..."
-    )
-
-    structure = st.text_input(
-        "Geological structure",
-        placeholder="Example: layers, bands, fractures, fossils..."
-    )
-
-    extra_notes = st.text_area(
-        "Additional observations",
-        placeholder="Write any other details about the rock...",
-        height=90
-    )
-
-
-    # ABDEL AI ANALYSIS
-    if st.button("ANALYZE WITH ABDEL AI"):
-
-        criteria = {
-            "Color": rock_color,
-            "Texture": rock_texture,
-            "Grain size": grain_size,
-            "Visible minerals": minerals,
-            "Hardness": hardness,
-            "Geological structure": structure,
-            "Additional observations": extra_notes
-        }
-
-        entered_criteria = {
-            key: value.strip()
-            for key, value in criteria.items()
-            if value and value.strip()
-        }
-
-        if not uploaded_file and not entered_criteria:
-
-            st.warning(
-                "Please upload a rock image or enter at least one "
-                "geological criterion."
-            )
-
-        else:
-
-            try:
+                # ----------------------------------
+                # STEP 3: GEMINI API / ABDEL AI
+                # ----------------------------------
 
                 api_key = st.secrets["GEMINI_API_KEY"]
-                client = genai.Client(api_key=api_key)
+
+                client = genai.Client(
+                    api_key=api_key
+                )
 
                 model_name = st.secrets.get(
                     "GEMINI_MODEL",
                     "gemini-3.1-flash-lite"
                 )
 
-                prediction = st.session_state.get("gmh_prediction")
-                confidence = st.session_state.get("gmh_confidence")
-
-                criteria_text = (
-                    "\n".join(
-                        f"- {key}: {value}"
-                        for key, value in entered_criteria.items()
-                    )
-                    if entered_criteria
-                    else "No additional geological criteria were provided."
-                )
-
-                knn_context = (
-                    f"KNN image prediction: {prediction} "
-                    f"(confidence: {confidence:.2f}%)."
-                    if prediction is not None and uploaded_file
-                    else "No KNN prediction is available for this request."
-                )
-
                 prompt = f"""
-You are a careful geology assistant helping with the GMH Rock Classification project.
+You are ABDEL AI, a professional geological rock analysis assistant
+for the GMH Rock Classification academic project.
 
-Your assistant name is ABDEL AI.
+Analyze the uploaded rock image and all the geological criteria below.
 
-User-provided geological criteria:
+GEOLOGICAL CRITERIA:
+
 {criteria_text}
 
-{knn_context}
+KNN MACHINE LEARNING RESULT:
 
-Analyze the uploaded image if one is provided, and consider the user's
-written observations. Distinguish clearly between visible evidence,
-user-provided information, and uncertain hypotheses.
+Predicted rock family: {knn_prediction}
+KNN confidence: {confidence:.2f}%
 
-Return the analysis in clear English with these sections:
+YOUR TASK:
 
-1. Possible rock name (give alternatives if uncertain).
-2. Most likely rock family: Igneous, Sedimentary, or Metamorphic.
-3. Visible or reported texture, grain size, color, layering, and structures.
-4. Minerals that may be present; mark these as tentative unless verified.
-5. Possible geological formation.
-6. Comparison with the KNN prediction, if available.
-7. Limitations and what laboratory tests would be needed for confirmation.
+Provide a complete, structured geological analysis in English.
 
-Do not invent measurements or claim certainty. An image or text description
-alone cannot confirm exact mineral composition, hardness, or geological origin.
-If the information is insufficient, clearly say what is missing.
+1. ROCK IDENTIFICATION
+- Give the most likely rock name.
+- Give alternative possible rock names when appropriate.
+- Explain the identification.
+
+2. ROCK FAMILY
+- Identify the most likely family:
+  Igneous, Sedimentary or Metamorphic.
+- Explain the geological evidence.
+
+3. VISUAL DESCRIPTION
+- Analyze color.
+- Analyze texture.
+- Analyze grain size.
+- Describe visible structures and patterns.
+
+4. MINERALOGICAL ANALYSIS
+- Discuss minerals that may be present.
+- Explain which observations support the mineral interpretation.
+- Clearly distinguish visible evidence from assumptions.
+
+5. GEOLOGICAL CLASSIFICATION
+- Explain the possible geological formation.
+- If Igneous, discuss possible intrusive or extrusive origin.
+- If Sedimentary, discuss possible sedimentary processes.
+- If Metamorphic, discuss possible metamorphic processes.
+
+6. KNN CLASSIFICATION
+- Report the KNN predicted family and confidence.
+- Compare the KNN result with your geological interpretation.
+- Explain possible agreement or disagreement.
+
+7. FINAL GEOLOGICAL CONCLUSION
+- Give the most likely identification.
+- Summarize the strongest supporting criteria.
+- State the level of certainty qualitatively.
+
+8. RECOMMENDATIONS
+- Suggest useful additional observations or laboratory tests.
+- Explain what would help confirm the identification.
+
+IMPORTANT SCIENTIFIC RULES:
+
+- Do not invent observations.
+- Do not claim that uncertain minerals are confirmed.
+- Image analysis cannot reliably establish exact mineral composition.
+- Hardness cannot be measured from an image.
+- Do not treat KNN confidence as geological certainty.
+- If information is insufficient, clearly explain the limitations.
+- Treat user-entered criteria as observations supplied by the user,
+  not as independently verified facts.
+
+Use clear headings, detailed explanations and professional geological
+vocabulary. Make the analysis understandable to a geology student.
 """
 
-                contents = [prompt]
+                image_bytes = uploaded_file.getvalue()
 
-                if uploaded_file:
-
-                    contents.append(
-                        types.Part.from_bytes(
-                            data=image_bytes,
-                            mime_type=image_type
-                        )
-                    )
-
-                with st.spinner(
-                    "ABDEL AI is analyzing the rock information..."
-                ):
-
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=contents
-                    )
-
-                st.markdown("### ABDEL AI GEOLOGICAL ANALYSIS")
-
-                st.write(
-                    response.text or "ABDEL AI returned an empty response."
+                mime_type = (
+                    uploaded_file.type
+                    or "image/jpeg"
                 )
 
-            except KeyError:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=[
+                        prompt,
+                        types.Part.from_bytes(
+                            data=image_bytes,
+                            mime_type=mime_type
+                        )
+                    ]
+                )
 
+                # ----------------------------------
+                # STEP 4: DISPLAY COMPLETE RESULTS
+                # ----------------------------------
+
+                st.success(
+                    "Rock analysis completed successfully!"
+                )
+
+                st.markdown("---")
+
+                st.markdown(
+                    "## KNN CLASSIFICATION RESULT"
+                )
+
+                result_col1, result_col2 = st.columns(2)
+
+                with result_col1:
+                    st.metric(
+                        "Predicted Rock Family",
+                        str(knn_prediction)
+                    )
+
+                with result_col2:
+                    st.metric(
+                        "KNN Confidence",
+                        f"{confidence:.2f}%"
+                    )
+
+                st.markdown("---")
+
+                st.markdown(
+                    "## ABDEL AI - COMPLETE GEOLOGICAL ANALYSIS"
+                )
+
+                if response.text:
+                    st.markdown(response.text)
+                else:
+                    st.warning(
+                        "ABDEL AI returned an empty response. "
+                        "Please try again."
+                    )
+
+            except KeyError:
                 st.error(
-                    "GEMINI_API_KEY is missing. Add it in "
-                    "Streamlit App settings → Secrets."
+                    "GEMINI_API_KEY is missing. "
+                    "Please check Streamlit Secrets."
                 )
 
             except Exception as e:
+                st.error(
+                    f"ABDEL AI analysis error: {e}"
+                )
 
-                st.error(f"ABDEL AI API error: {e}")
 
+# ==========================================
+# FOOTER
+# ==========================================
 
-# Footer
 st.markdown("---")
 
 st.markdown("""
