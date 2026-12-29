@@ -37,8 +37,6 @@ def create_geological_pdf(
     confidence,
     analysis
 ):
-    """Create a downloadable PDF report for one rock analysis."""
-
     buffer = io.BytesIO()
 
     doc = SimpleDocTemplate(
@@ -97,10 +95,14 @@ def create_geological_pdf(
 
     story = []
 
-    story.append(Paragraph("AESSS - ROCK CLASSIFICATION", title_style))
-    story.append(Paragraph("GEOLOGICAL ANALYSIS REPORT", subtitle_style))
+    story.append(
+        Paragraph("AESSS - ROCK CLASSIFICATION", title_style)
+    )
 
-    # Uploaded rock photograph
+    story.append(
+        Paragraph("GEOLOGICAL ANALYSIS REPORT", subtitle_style)
+    )
+
     if image_bytes:
         try:
             photo = PDFImage(
@@ -113,20 +115,27 @@ def create_geological_pdf(
             story.append(photo)
             story.append(Spacer(1, 10))
         except Exception:
-            story.append(Paragraph(
-                "The uploaded image could not be embedded in this report.",
-                body_style
-            ))
+            story.append(
+                Paragraph(
+                    "The uploaded image could not be embedded.",
+                    body_style
+                )
+            )
 
-    # KNN result
-    story.append(Paragraph("1. ROCK CLASSIFICATION RESULT", heading_style))
-    story.append(Paragraph(
-        f"<b>Predicted rock family:</b> {escape(str(prediction))}",
-        body_style
-    ))
+    story.append(
+        Paragraph("1. ROCK CLASSIFICATION RESULT", heading_style)
+    )
 
-    # Geological criteria table
-    story.append(Paragraph("2. GEOLOGICAL CRITERIA", heading_style))
+    story.append(
+        Paragraph(
+            f"<b>Predicted rock family:</b> {escape(str(prediction))}",
+            body_style
+        )
+    )
+
+    story.append(
+        Paragraph("2. GEOLOGICAL CRITERIA", heading_style)
+    )
 
     table_data = [
         [
@@ -160,52 +169,92 @@ def create_geological_pdf(
 
     story.append(criteria_table)
 
-    # ABDEL AI analysis
-    story.append(Paragraph(
-        "3. COMPLETE GEOLOGICAL ANALYSIS",
-        heading_style
-    ))
+    story.append(
+        Paragraph(
+            "3. COMPLETE GEOLOGICAL ANALYSIS",
+            heading_style
+        )
+    )
 
     for raw_line in str(analysis).splitlines():
+
         line = raw_line.strip()
 
         if not line:
             story.append(Spacer(1, 4))
             continue
 
-        # Safe Markdown formatting for PDF
-        heading_match = re.match(r"^#{1,6}\s+(.+)$", line)
+        heading_match = re.match(
+            r"^#{1,6}\s+(.+)$",
+            line
+        )
+
         if heading_match:
             heading_text = escape(heading_match.group(1))
-            story.append(Paragraph(heading_text, heading_style))
+            story.append(
+                Paragraph(heading_text, heading_style)
+            )
             continue
 
-        is_bullet = bool(re.match(r"^[-*]\s+", line))
-        if is_bullet:
-            line = re.sub(r"^[-*]\s+", "", line)
+        is_bullet = bool(
+            re.match(r"^[-*]\s+", line)
+        )
 
-        line = re.sub(r"\*{1,3}(.*?)\*{1,3}", r"\1", line)
-        line = re.sub(r"_{1,2}(.*?)_{1,2}", r"\1", line)
-        line = re.sub(r"`+([^`]+)`+", r"\1", line)
+        if is_bullet:
+            line = re.sub(
+                r"^[-*]\s+",
+                "",
+                line
+            )
+
+        # Remove Markdown formatting safely.
+        # Do not inject HTML tags into ReportLab Paragraph.
+        line = re.sub(
+            r"\*{1,3}(.*?)\*{1,3}",
+            r"\1",
+            line
+        )
+
+        line = re.sub(
+            r"_{1,2}(.*?)_{1,2}",
+            r"\1",
+            line
+        )
+
+        line = re.sub(
+            r"`+([^`]+)`+",
+            r"\1",
+            line
+        )
+
         line = escape(line)
 
         if is_bullet:
             line = "&#8226; " + line
 
-        story.append(Paragraph(line, body_style))
+        story.append(
+            Paragraph(line, body_style)
+        )
 
     story.append(Spacer(1, 18))
-    story.append(Paragraph(
-        "<b>AESSS - Academic Project</b>",
-        body_style
-    ))
-    story.append(Paragraph(
-        "Realized by: Abdeljalil Echiadmi",
-        body_style
-    ))
+
+    story.append(
+        Paragraph(
+            "<b>AESSS - Academic Project</b>",
+            body_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "Realized by: Abdeljalil Echiadmi",
+            body_style
+        )
+    )
 
     doc.build(story)
     buffer.seek(0)
+
     return buffer.getvalue()
 
 
@@ -220,7 +269,6 @@ st.set_page_config(
 )
 
 
-# Keep analysis history during the current app session.
 if "analysis_history" not in st.session_state:
     st.session_state.analysis_history = []
 
@@ -235,13 +283,16 @@ st.markdown("""
     background-color: white;
     color: #111111;
 }
+
 header {
     visibility: hidden;
 }
+
 .block-container {
     padding-top: 1.5rem;
     max-width: 1150px;
 }
+
 .hero {
     background: #111111;
     color: white;
@@ -249,23 +300,28 @@ header {
     border-radius: 18px;
     text-align: center;
 }
+
 .hero h1 {
     color: white;
     font-size: 42px;
     letter-spacing: 3px;
 }
+
 .hero p {
     color: #dddddd;
 }
+
 .rock-card {
     border: 1px solid #cccccc;
     border-radius: 12px;
     padding: 15px;
     text-align: center;
 }
+
 .rock-card h4 {
     color: #111111;
 }
+
 .stButton button,
 .stFormSubmitButton button {
     background: #111111;
@@ -276,11 +332,13 @@ header {
     min-height: 48px;
     font-weight: bold;
 }
+
 .stButton button:hover,
 .stFormSubmitButton button:hover {
     background: #444444;
     color: white;
 }
+
 footer {
     visibility: hidden;
 }
@@ -294,17 +352,20 @@ footer {
 
 @st.cache_resource
 def load_models():
+
     model = joblib.load("knn_model.pkl")
     scaler = joblib.load("scaler.pkl")
+
     return model, scaler
 
 
 try:
     knn_model, scaler = load_models()
+
 except Exception:
     st.error(
         "The analysis service could not be initialized. "
-        "Please contact the administrator."
+        "Please check the model files."
     )
     st.stop()
 
@@ -371,6 +432,7 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is not None:
+
     image = Image.open(uploaded_file).convert("RGB")
 
     st.image(
@@ -396,7 +458,6 @@ with st.form("rock_analysis_form"):
 
     col1, col2 = st.columns(2)
 
-    # COLOR
     with col1:
         color = st.selectbox(
             "Color",
@@ -418,7 +479,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # TEXTURE
     with col2:
         texture = st.selectbox(
             "Texture",
@@ -444,7 +504,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # GRAIN SIZE
     with col1:
         grain_size = st.selectbox(
             "Grain Size",
@@ -460,7 +519,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # MINERALS
     with col2:
         minerals = st.multiselect(
             "Visible Minerals",
@@ -491,7 +549,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # HARDNESS
     with col1:
         hardness = st.selectbox(
             "Hardness (Mohs)",
@@ -506,7 +563,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # STRUCTURE
     with col2:
         structure = st.selectbox(
             "Geological Structure",
@@ -530,7 +586,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # ACID REACTION
     with col1:
         acid_reaction = st.selectbox(
             "Reaction with Dilute HCl",
@@ -542,7 +597,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # MAGNETISM
     with col2:
         magnetism = st.selectbox(
             "Magnetic Properties",
@@ -554,7 +608,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # GEOLOGICAL SETTING
     with col1:
         geological_setting = st.selectbox(
             "Geological Setting",
@@ -573,7 +626,6 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # FOSSILS
     with col2:
         fossils = st.selectbox(
             "Fossils",
@@ -608,22 +660,18 @@ with st.form("rock_analysis_form"):
 if analyze:
 
     if uploaded_file is None:
+
         st.warning(
             "Please upload a rock image before starting the analysis."
         )
 
     else:
 
-        with st.spinner(
-            "Analyzing your rock. Please wait..."
-        ):
+        with st.spinner("Analyzing your rock. Please wait..."):
 
             try:
 
-                # ----------------------------------
-                # STEP 1: KNN CLASSIFICATION
-                # ----------------------------------
-
+                # KNN CLASSIFICATION
                 img = np.array(image)
 
                 img = cv2.cvtColor(
@@ -631,7 +679,7 @@ if analyze:
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Preserve the original feature extraction
+                # Original feature extraction - unchanged
                 img = cv2.resize(img, (128, 128))
 
                 hsv = cv2.cvtColor(
@@ -670,10 +718,7 @@ if analyze:
                     np.max(probabilities) * 100
                 )
 
-                # ----------------------------------
-                # STEP 2: COLLECT CRITERIA
-                # ----------------------------------
-
+                # CRITERIA
                 criteria = {
                     "Color": color,
                     "Texture": texture,
@@ -701,10 +746,7 @@ if analyze:
                     for key, value in criteria.items()
                 )
 
-                # ----------------------------------
-                # STEP 3: GEOLOGICAL AI ANALYSIS
-                # ----------------------------------
-
+                # GEMINI ANALYSIS
                 api_key = st.secrets["GEMINI_API_KEY"]
 
                 client = genai.Client(
@@ -720,7 +762,7 @@ if analyze:
 You are ABDEL AI, a professional geological rock analysis assistant
 for the AESSS Rock Classification academic project.
 
-Analyze the uploaded rock image and all the geological criteria below.
+Analyze the uploaded rock image and all geological criteria below.
 
 GEOLOGICAL CRITERIA:
 
@@ -769,11 +811,11 @@ Provide a complete, structured geological analysis in English.
 IMPORTANT SCIENTIFIC RULES:
 
 - Do not invent observations.
-- Do not claim that uncertain minerals are confirmed.
+- Do not claim uncertain minerals are confirmed.
 - Image analysis cannot reliably establish exact mineral composition.
 - Hardness cannot be measured from an image.
 - Do not treat KNN confidence as geological certainty.
-- If information is insufficient, clearly explain the limitations.
+- If information is insufficient, clearly explain limitations.
 - Treat user-entered criteria as observations supplied by the user,
   not as independently verified facts.
 
@@ -799,18 +841,17 @@ vocabulary. Make the analysis understandable to a geology student.
                     ]
                 )
 
-                # ----------------------------------
-                # STEP 4: DISPLAY COMPLETE RESULTS
-                # ----------------------------------
-
+                # DISPLAY RESULTS
                 st.success(
                     "Rock analysis completed successfully!"
                 )
 
                 if response.text:
-                    # Save a user-friendly record in the current session history.
+
                     st.session_state.analysis_history.append({
-                        "Date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        "Date": datetime.now().strftime(
+                            "%Y-%m-%d %H:%M"
+                        ),
                         "Rock family": str(knn_prediction),
                         "Image": uploaded_file.name,
                         "Criteria": criteria.copy(),
@@ -821,7 +862,7 @@ vocabulary. Make the analysis understandable to a geology student.
                     st.markdown("## GEOLOGICAL ANALYSIS RESULT")
                     st.markdown(response.text)
 
-                    # Keep the existing PDF export.
+                    # PDF EXPORT
                     pdf_file = create_geological_pdf(
                         image_bytes=image_bytes,
                         criteria=criteria,
@@ -831,6 +872,7 @@ vocabulary. Make the analysis understandable to a geology student.
                     )
 
                     st.write("")
+
                     st.download_button(
                         label="DOWNLOAD GEOLOGICAL REPORT PDF",
                         data=pdf_file,
@@ -838,9 +880,11 @@ vocabulary. Make the analysis understandable to a geology student.
                         mime="application/pdf",
                         use_container_width=True
                     )
+
                 else:
                     st.warning(
-                        "The analysis returned an empty result. Please try again."
+                        "The analysis returned an empty result. "
+                        "Please try again."
                     )
 
             except KeyError:
@@ -851,7 +895,7 @@ vocabulary. Make the analysis understandable to a geology student.
 
             except Exception as e:
                 st.error(
-                    "We could not complete the analysis. Please try again in a moment."
+                    f"ANALYSIS ERROR: {str(e)}"
                 )
 
 
@@ -865,6 +909,7 @@ st.markdown("## ANALYSIS HISTORY")
 history = st.session_state.analysis_history
 
 if history:
+
     total_analyses = len(history)
 
     family_counts = {
@@ -926,6 +971,7 @@ if history:
     writer.writeheader()
 
     for item in history:
+
         writer.writerow({
             "Date": item["Date"],
             "Rock family": item["Rock family"],
@@ -946,19 +992,50 @@ if history:
     )
 
 else:
+
     st.info(
         "No analyses have been completed in this session yet."
     )
 
 
 # ==========================================
-# FOOTER
+# FOOTER - RESTORED STYLED DESIGN
 # ==========================================
 
 st.markdown("---")
 
-# Native Streamlit text: no raw HTML tags in the footer.
-st.markdown("### AESSS")
-st.markdown("**Academic Project**")
-st.markdown("Realized by: Abdeljalil Echiadmi")
-st.caption("AI-Assisted Rock Classification")
+st.html("""
+<div style="
+    text-align:center;
+    padding:22px 16px;
+    margin:18px auto 8px auto;
+    max-width:900px;
+    background:#f7f7f7;
+    border:1px solid #e5e5e5;
+    border-radius:12px;
+    color:#111111;
+">
+    <h3 style="
+        margin:0 0 10px 0;
+        color:#111111;
+        letter-spacing:1px;
+    ">AESSS</h3>
+
+    <p style="
+        margin:7px 0;
+        font-weight:600;
+        color:#222222;
+    ">Academic Project</p>
+
+    <p style="
+        margin:7px 0;
+        color:#333333;
+    ">Realized by: Abdeljalil Echiadmi</p>
+
+    <p style="
+        margin:7px 0 0 0;
+        color:#666666;
+        font-size:13px;
+    ">AI-Assisted Rock Classification</p>
+</div>
+""")
