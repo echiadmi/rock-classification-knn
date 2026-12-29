@@ -7,6 +7,352 @@ from PIL import Image
 from google import genai
 from google.genai import types
 
+import io
+import re
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    Image as PDFImage
+)
+
+# ==========================================
+# CREATE GEOLOGICAL PDF REPORT
+# ==========================================
+
+def create_geological_pdf(
+    image_bytes,
+    criteria,
+    prediction,
+    confidence,
+    analysis
+):
+    buffer = io.BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=1.8 * cm,
+        leftMargin=1.8 * cm,
+        topMargin=1.5 * cm,
+        bottomMargin=1.5 * cm
+    )
+
+    styles = getSampleStyleSheet()
+
+    title_style = ParagraphStyle(
+        "GMHTitle",
+        parent=styles["Title"],
+        fontName="Helvetica-Bold",
+        fontSize=20,
+        leading=25,
+        textColor=colors.HexColor("#111111"),
+        alignment=1,
+        spaceAfter=8
+    )
+
+    subtitle_style = ParagraphStyle(
+        "GMHSubtitle",
+        parent=styles["Normal"],
+        fontSize=10,
+        leading=14,
+        textColor=colors.HexColor("#555555"),
+        alignment=1,
+        spaceAfter=16
+    )
+
+    heading_style = ParagraphStyle(
+        "GMHHeading",
+        parent=styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=13,
+        leading=17,
+        textColor=colors.HexColor("#222222"),
+        spaceBefore=12,
+        spaceAfter=7,
+        keepWithNext=True
+    )
+
+    body_style = ParagraphStyle(
+        "GMHBody",
+        parent=styles["BodyText"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=13,
+        spaceAfter=5,
+        wordWrap="CJK"
+    )
+
+    story = []
+
+    # REPORT TITLE
+    story.append(
+        Paragraph(
+            "GMH - ROCK CLASSIFICATION",
+            title_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "GEOLOGICAL ANALYSIS REPORT",
+            subtitle_style
+        )
+    )
+
+    # ROCK IMAGE
+    if image_bytes:
+        try:
+            photo = PDFImage(
+                io.BytesIO(image_bytes),
+                width=9.5 * cm,
+                height=7 * cm,
+                kind="proportional"
+            )
+
+            photo.hAlign = "CENTER"
+            story.append(photo)
+            story.append(Spacer(1, 10))
+
+        except Exception:
+            story.append(
+                Paragraph(
+                    "The uploaded image could not be embedded.",
+                    body_style
+                )
+            )
+
+    # KNN RESULT
+    story.append(
+        Paragraph(
+            "1. KNN CLASSIFICATION",
+            heading_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            f"<b>Predicted rock family:</b> {escape(str(prediction))}",
+            body_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            f"<b>KNN confidence:</b> {float(confidence):.2f}%",
+            body_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "Note: KNN confidence is a model vote proportion, "
+            "not a guarantee of geological correctness.",
+            body_style
+        )
+    )
+
+    # GEOLOGICAL CRITERIA
+    story.append(
+        Paragraph(
+            "2. GEOLOGICAL CRITERIA",
+            heading_style
+        )
+    )
+
+    table_data = [
+        [
+            Paragraph("<b>Criterion</b>", body_style),
+            Paragraph("<b>Selected value</b>", body_style)
+        ]
+    ]
+
+    for key, value in criteria.items():
+        table_data.append([
+            Paragraph(escape(str(key)), body_style),
+            Paragraph(escape(str(value)), body_style)
+        ])
+
+    criteria_table = Table(
+        table_data,
+        colWidths=[5 * cm, 11 * cm],
+        repeatRows=1
+    )
+
+    criteria_table.setStyle(
+        TableStyle([
+            (
+                "BACKGROUND",
+                (0, 0),
+                (-1, 0),
+                colors.HexColor("#222222")
+            ),
+            (
+                "TEXTCOLOR",
+                (0, 0),
+                (-1, 0),
+                colors.white
+            ),
+            (
+                "GRID",
+                (0, 0),
+                (-1, -1),
+                0.4,
+                colors.HexColor("#AAAAAA")
+            ),
+            (
+                "VALIGN",
+                (0, 0),
+                (-1, -1),
+                "TOP"
+            ),
+            (
+                "LEFTPADDING",
+                (0, 0),
+                (-1, -1),
+                7
+            ),
+            (
+                "RIGHTPADDING",
+                (0, 0),
+                (-1, -1),
+                7
+            ),
+            (
+                "TOPPADDING",
+                (0, 0),
+                (-1, -1),
+                6
+            ),
+            (
+                "BOTTOMPADDING",
+                (0, 0),
+                (-1, -1),
+                6
+            )
+        ])
+    )
+
+    story.append(criteria_table)
+
+    # ABDEL AI ANALYSIS
+    story.append(
+        Paragraph(
+            "3. ABDEL AI - COMPLETE GEOLOGICAL ANALYSIS",
+            heading_style
+        )
+    )
+
+    for raw_line in str(analysis).splitlines():
+
+        line = raw_line.strip()
+
+        if not line:
+            story.append(Spacer(1, 4))
+            continue
+
+        heading_match = re.match(
+            r"^#{1,6}\s+(.+)$",
+            line
+        )
+
+        if heading_match:
+            heading_text = escape(
+                heading_match.group(1)
+            )
+
+            story.append(
+                Paragraph(
+                    heading_text,
+                    heading_style
+                )
+            )
+            continue
+
+        line = re.sub(
+            r"^[-*]\s+",
+            "• ",
+            line
+        )
+
+        line = re.sub(
+            r"\*\*(.*?)\*\*",
+            r"<b>\1</b>",
+            line
+        )
+
+        line = re.sub(
+            r"\*(.*?)\*",
+            r"<i>\1</i>",
+            line
+        )
+
+        line = re.sub(
+            r"`(.*?)`",
+            r"<font name='Courier'>\1</font>",
+            line
+        )
+
+        line = escape(line)
+
+        line = line.replace(
+            "&lt;b&gt;", "<b>"
+        ).replace(
+            "&lt;/b&gt;", "</b>"
+        )
+
+        line = line.replace(
+            "&lt;i&gt;", "<i>"
+        ).replace(
+            "&lt;/i&gt;", "</i>"
+        )
+
+        line = line.replace(
+            "&lt;font name='Courier'&gt;",
+            "<font name='Courier'>"
+        ).replace(
+            "&lt;/font&gt;", "</font>"
+        )
+
+        story.append(
+            Paragraph(
+                line,
+                body_style
+            )
+        )
+
+    # FOOTER IN PDF
+    story.append(Spacer(1, 18))
+
+    story.append(
+        Paragraph(
+            "<b>GMH - Academic Project</b>",
+            body_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "Realized by: Abdeljalil Echiadmi &amp; Walid Et-Tatta",
+            body_style
+        )
+    )
+
+    doc.build(story)
+
+    buffer.seek(0)
+
+    return buffer.getvalue()
+
+
 # ==========================================
 # PAGE CONFIGURATION
 # ==========================================
@@ -93,6 +439,7 @@ def load_models():
 
 try:
     knn_model, scaler = load_models()
+
 except Exception as e:
     st.error(f"Unable to load KNN model: {e}")
     st.stop()
@@ -160,6 +507,7 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is not None:
+
     image = Image.open(uploaded_file).convert("RGB")
 
     st.image(
@@ -362,7 +710,7 @@ with st.form("rock_analysis_form"):
             ]
         )
 
-    # OBSERVATIONS
+    # FOSSILS
     with col2:
         fossils = st.selectbox(
             "Fossils",
@@ -397,6 +745,7 @@ with st.form("rock_analysis_form"):
 if analyze:
 
     if uploaded_file is None:
+
         st.warning(
             "Please upload a rock image before starting the analysis."
         )
@@ -409,9 +758,7 @@ if analyze:
 
             try:
 
-                # ----------------------------------
                 # STEP 1: KNN CLASSIFICATION
-                # ----------------------------------
 
                 img = np.array(image)
 
@@ -420,7 +767,7 @@ if analyze:
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Preserve the original feature extraction
+                # Preserve original feature extraction
                 img = cv2.resize(img, (128, 128))
 
                 hsv = cv2.cvtColor(
@@ -459,9 +806,7 @@ if analyze:
                     np.max(probabilities) * 100
                 )
 
-                # ----------------------------------
                 # STEP 2: COLLECT CRITERIA
-                # ----------------------------------
 
                 criteria = {
                     "Color": color,
@@ -490,9 +835,7 @@ if analyze:
                     for key, value in criteria.items()
                 )
 
-                # ----------------------------------
-                # STEP 3: GEMINI API / ABDEL AI
-                # ----------------------------------
+                # STEP 3: ABDEL AI
 
                 api_key = st.secrets["GEMINI_API_KEY"]
 
@@ -598,9 +941,7 @@ vocabulary. Make the analysis understandable to a geology student.
                     ]
                 )
 
-                # ----------------------------------
-                # STEP 4: DISPLAY COMPLETE RESULTS
-                # ----------------------------------
+                # STEP 4: DISPLAY RESULTS
 
                 st.success(
                     "Rock analysis completed successfully!"
@@ -633,20 +974,45 @@ vocabulary. Make the analysis understandable to a geology student.
                 )
 
                 if response.text:
+
                     st.markdown(response.text)
+
+                    # STEP 5: GENERATE PDF
+
+                    pdf_file = create_geological_pdf(
+                        image_bytes=image_bytes,
+                        criteria=criteria,
+                        prediction=knn_prediction,
+                        confidence=confidence,
+                        analysis=response.text
+                    )
+
+                    st.write("")
+
+                    st.download_button(
+                        label="DOWNLOAD GEOLOGICAL REPORT PDF",
+                        data=pdf_file,
+                        file_name="GMH_Geological_Analysis_Report.pdf",
+                        mime="application/pdf",
+                        use_container_width=True
+                    )
+
                 else:
+
                     st.warning(
                         "ABDEL AI returned an empty response. "
                         "Please try again."
                     )
 
             except KeyError:
+
                 st.error(
                     "GEMINI_API_KEY is missing. "
                     "Please check Streamlit Secrets."
                 )
 
             except Exception as e:
+
                 st.error(
                     f"ABDEL AI analysis error: {e}"
                 )
