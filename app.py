@@ -16,7 +16,7 @@
         data="\ufeff" + csv_buffer.getvalue(),
         file_name="GMH_Analysis_History.csv",
         mime="text/csv",
-        use_container_width=True
+        width="stretch"
     )
 else:
     st.info("No analyses have been completed in this session yet.")
