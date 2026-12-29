@@ -10,6 +10,7 @@ import io
 import re
 import csv
 from datetime import datetime
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
@@ -33,4 +34,3 @@ def _pdf_format_text(value):
     value = escape(str(value).strip())
     value = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", value)
     value = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<i>\1</i>", value)
-    value = re.sub(r"`([^`]+?)`", r"<font name='Courier'>\1</font>", value)
