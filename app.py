@@ -26,9 +26,9 @@ from reportlab.platypus import (
 )
 
 
-# ==========================================
-# CREATE GEOLOGICAL PDF REPORT
-# ==========================================
+# ==================================================
+# 1. CREATE GEOLOGICAL PDF REPORT
+# ==================================================
 
 def create_geological_pdf(
     image_bytes,
@@ -37,7 +37,6 @@ def create_geological_pdf(
     confidence,
     analysis
 ):
-    """Create a downloadable PDF report for one rock analysis."""
 
     buffer = io.BytesIO()
 
@@ -97,6 +96,8 @@ def create_geological_pdf(
 
     story = []
 
+    # REPORT TITLE
+
     story.append(
         Paragraph(
             "AESSS - ROCK CLASSIFICATION",
@@ -111,9 +112,12 @@ def create_geological_pdf(
         )
     )
 
-    # Uploaded rock photograph
+    # ROCK IMAGE
+
     if image_bytes:
+
         try:
+
             photo = PDFImage(
                 io.BytesIO(image_bytes),
                 width=9.5 * cm,
@@ -122,18 +126,21 @@ def create_geological_pdf(
             )
 
             photo.hAlign = "CENTER"
+
             story.append(photo)
             story.append(Spacer(1, 10))
 
         except Exception:
+
             story.append(
                 Paragraph(
-                    "The uploaded image could not be embedded in this report.",
+                    "The uploaded image could not be embedded.",
                     body_style
                 )
             )
 
-    # KNN result
+    # CLASSIFICATION RESULT
+
     story.append(
         Paragraph(
             "1. ROCK CLASSIFICATION RESULT",
@@ -143,12 +150,14 @@ def create_geological_pdf(
 
     story.append(
         Paragraph(
-            f"<b>Predicted rock family:</b> {escape(str(prediction))}",
+            "<b>Predicted rock family:</b> "
+            + escape(str(prediction)),
             body_style
         )
     )
 
-    # Geological criteria table
+    # GEOLOGICAL CRITERIA
+
     story.append(
         Paragraph(
             "2. GEOLOGICAL CRITERIA",
@@ -164,9 +173,16 @@ def create_geological_pdf(
     ]
 
     for key, value in criteria.items():
+
         table_data.append([
-            Paragraph(escape(str(key)), body_style),
-            Paragraph(escape(str(value)), body_style)
+            Paragraph(
+                escape(str(key)),
+                body_style
+            ),
+            Paragraph(
+                escape(str(value)),
+                body_style
+            )
         ])
 
     criteria_table = Table(
@@ -225,13 +241,14 @@ def create_geological_pdf(
                 (0, 0),
                 (-1, -1),
                 6
-            ),
+            )
         ])
     )
 
     story.append(criteria_table)
 
-    # ABDEL AI analysis
+    # COMPLETE GEMINI ANALYSIS
+
     story.append(
         Paragraph(
             "3. COMPLETE GEOLOGICAL ANALYSIS",
@@ -239,21 +256,28 @@ def create_geological_pdf(
         )
     )
 
+    # IMPORTANT:
+    # Convert Gemini Markdown into safe plain text.
+    # This prevents ReportLab HTML tag nesting errors.
+
     for raw_line in str(analysis).splitlines():
 
         line = raw_line.strip()
 
         if not line:
+
             story.append(Spacer(1, 4))
             continue
 
-        # Convert common Markdown headings and emphasis
+        # Markdown headings
+
         heading_match = re.match(
             r"^#{1,6}\s+(.+)$",
             line
         )
 
         if heading_match:
+
             heading_text = escape(
                 heading_match.group(1)
             )
@@ -267,57 +291,52 @@ def create_geological_pdf(
 
             continue
 
+        # Markdown bullet points
+
         line = re.sub(
-            r"^[-*]\s+",
+            r"^\s*[-*+]\s+",
             "• ",
             line
         )
 
+        # Remove Markdown bold and italic markers
+        # without creating HTML tags.
+
         line = re.sub(
             r"\*\*(.*?)\*\*",
-            r"<b>\1</b>",
+            r"\1",
+            line
+        )
+
+        line = re.sub(
+            r"__(.*?)__",
+            r"\1",
             line
         )
 
         line = re.sub(
             r"\*(.*?)\*",
-            r"<i>\1</i>",
+            r"\1",
+            line
+        )
+
+        line = re.sub(
+            r"_(.*?)_",
+            r"\1",
             line
         )
 
         line = re.sub(
             r"`(.*?)`",
-            r"<font name='Courier'>\1</font>",
+            r"\1",
             line
         )
 
+        # Escape special characters for ReportLab.
+
         line = escape(line)
 
-        line = line.replace(
-            "&lt;b&gt;",
-            "<b>"
-        ).replace(
-            "&lt;/b&gt;",
-            "</b>"
-        )
-
-        line = line.replace(
-            "&lt;i&gt;",
-            "<i>"
-        ).replace(
-            "&lt;/i&gt;",
-            "</i>"
-        )
-
-        line = line.replace(
-            "&lt;font name='Courier'&gt;",
-            "<font name='Courier'>"
-        )
-
-        line = line.replace(
-            "&lt;/font&gt;",
-            "</font>"
-        )
+        # Display safe text in PDF.
 
         story.append(
             Paragraph(
@@ -325,6 +344,8 @@ def create_geological_pdf(
                 body_style
             )
         )
+
+    # REPORT FOOTER
 
     story.append(Spacer(1, 18))
 
@@ -349,9 +370,9 @@ def create_geological_pdf(
     return buffer.getvalue()
 
 
-# ==========================================
-# PAGE CONFIGURATION
-# ==========================================
+# ==================================================
+# 2. PAGE CONFIGURATION
+# ==================================================
 
 st.set_page_config(
     page_title="AESSS | Rock Classification",
@@ -360,17 +381,18 @@ st.set_page_config(
 )
 
 
-# ==========================================
-# SESSION HISTORY
-# ==========================================
+# ==================================================
+# 3. SESSION HISTORY
+# ==================================================
 
 if "analysis_history" not in st.session_state:
+
     st.session_state.analysis_history = []
 
 
-# ==========================================
-# DESIGN - BLACK & WHITE
-# ==========================================
+# ==================================================
+# 4. DESIGN - BLACK AND WHITE
+# ==================================================
 
 st.markdown("""
 <style>
@@ -398,13 +420,17 @@ header {
 }
 
 .hero h1 {
-    color: white;
+    color: white !important;
     font-size: 42px;
     letter-spacing: 3px;
 }
 
+.hero h2 {
+    color: white !important;
+}
+
 .hero p {
-    color: #dddddd;
+    color: #dddddd !important;
 }
 
 .rock-card {
@@ -412,6 +438,7 @@ header {
     border-radius: 12px;
     padding: 15px;
     text-align: center;
+    min-height: 130px;
 }
 
 .rock-card h4 {
@@ -443,14 +470,15 @@ footer {
 """, unsafe_allow_html=True)
 
 
-# ==========================================
-# LOAD KNN MODEL AND SCALER
-# ==========================================
+# ==================================================
+# 5. LOAD KNN MODEL AND SCALER
+# ==================================================
 
 @st.cache_resource
 def load_models():
 
     model = joblib.load("knn_model.pkl")
+
     scaler = joblib.load("scaler.pkl")
 
     return model, scaler
@@ -467,28 +495,34 @@ except Exception as e:
     )
 
     st.exception(e)
+
     st.stop()
 
 
-# ==========================================
-# HEADER
-# ==========================================
+# ==================================================
+# 6. HEADER
+# ==================================================
 
 st.html("""
 <div class="hero">
+
     <h2>AESSS</h2>
+
     <h1>ROCK CLASSIFICATION</h1>
+
     <p>AI-ASSISTED GEOLOGICAL ANALYSIS</p>
+
     <p>Discover and identify different types of rocks</p>
+
 </div>
 """)
 
 st.write("")
 
 
-# ==========================================
-# ROCK FAMILIES
-# ==========================================
+# ==================================================
+# 7. ROCK FAMILIES
+# ==================================================
 
 st.markdown(
     "### THREE MAIN TYPES OF ROCKS"
@@ -500,8 +534,11 @@ with c1:
 
     st.html("""
     <div class="rock-card">
+
         <h4>IGNEOUS</h4>
+
         <p>Formed from cooled magma or lava.</p>
+
     </div>
     """)
 
@@ -509,8 +546,11 @@ with c2:
 
     st.html("""
     <div class="rock-card">
+
         <h4>METAMORPHIC</h4>
+
         <p>Changed by heat and pressure.</p>
+
     </div>
     """)
 
@@ -518,15 +558,18 @@ with c3:
 
     st.html("""
     <div class="rock-card">
+
         <h4>SEDIMENTARY</h4>
+
         <p>Formed from accumulated sediments.</p>
+
     </div>
     """)
 
 
-# ==========================================
-# IMAGE UPLOAD
-# ==========================================
+# ==================================================
+# 8. IMAGE UPLOAD
+# ==================================================
 
 st.write("")
 
@@ -552,9 +595,9 @@ if uploaded_file is not None:
     )
 
 
-# ==========================================
-# GEOLOGICAL CRITERIA
-# ==========================================
+# ==================================================
+# 9. GEOLOGICAL CRITERIA
+# ==================================================
 
 st.write("")
 
@@ -572,6 +615,7 @@ with st.form("rock_analysis_form"):
     col1, col2 = st.columns(2)
 
     # COLOR
+
     with col1:
 
         color = st.selectbox(
@@ -595,6 +639,7 @@ with st.form("rock_analysis_form"):
         )
 
     # TEXTURE
+
     with col2:
 
         texture = st.selectbox(
@@ -622,6 +667,7 @@ with st.form("rock_analysis_form"):
         )
 
     # GRAIN SIZE
+
     with col1:
 
         grain_size = st.selectbox(
@@ -639,6 +685,7 @@ with st.form("rock_analysis_form"):
         )
 
     # MINERALS
+
     with col2:
 
         minerals = st.multiselect(
@@ -671,6 +718,7 @@ with st.form("rock_analysis_form"):
         )
 
     # HARDNESS
+
     with col1:
 
         hardness = st.selectbox(
@@ -687,6 +735,7 @@ with st.form("rock_analysis_form"):
         )
 
     # STRUCTURE
+
     with col2:
 
         structure = st.selectbox(
@@ -712,6 +761,7 @@ with st.form("rock_analysis_form"):
         )
 
     # ACID REACTION
+
     with col1:
 
         acid_reaction = st.selectbox(
@@ -725,6 +775,7 @@ with st.form("rock_analysis_form"):
         )
 
     # MAGNETISM
+
     with col2:
 
         magnetism = st.selectbox(
@@ -738,6 +789,7 @@ with st.form("rock_analysis_form"):
         )
 
     # GEOLOGICAL SETTING
+
     with col1:
 
         geological_setting = st.selectbox(
@@ -758,6 +810,7 @@ with st.form("rock_analysis_form"):
         )
 
     # FOSSILS
+
     with col2:
 
         fossils = st.selectbox(
@@ -786,9 +839,9 @@ with st.form("rock_analysis_form"):
     )
 
 
-# ==========================================
-# ANALYSIS
-# ==========================================
+# ==================================================
+# 10. ROCK ANALYSIS
+# ==================================================
 
 if analyze:
 
@@ -817,7 +870,8 @@ if analyze:
                     cv2.COLOR_RGB2BGR
                 )
 
-                # Preserve original feature extraction
+                # Original feature extraction - preserved
+
                 img = cv2.resize(
                     img,
                     (128, 128)
@@ -867,8 +921,11 @@ if analyze:
                 # ----------------------------------
 
                 criteria = {
+
                     "Color": color,
+
                     "Texture": texture,
+
                     "Grain size": grain_size,
 
                     "Visible minerals": (
@@ -902,7 +959,7 @@ if analyze:
                 )
 
                 # ----------------------------------
-                # STEP 3: GEMINI GEOLOGICAL ANALYSIS
+                # STEP 3: GEMINI API
                 # ----------------------------------
 
                 api_key = st.secrets["GEMINI_API_KEY"]
@@ -931,38 +988,45 @@ YOUR TASK:
 Provide a complete, structured geological analysis in English.
 
 1. ROCK IDENTIFICATION
+
 - Give the most likely rock name.
 - Give alternative possible rock names when appropriate.
 - Explain the identification.
 
 2. ROCK FAMILY
+
 - Identify the most likely family:
   Igneous, Sedimentary or Metamorphic.
 - Explain the geological evidence.
 
 3. VISUAL DESCRIPTION
+
 - Analyze color.
 - Analyze texture.
 - Analyze grain size.
 - Describe visible structures and patterns.
 
 4. MINERALOGICAL ANALYSIS
+
 - Discuss minerals that may be present.
 - Explain which observations support the mineral interpretation.
 - Clearly distinguish visible evidence from assumptions.
 
 5. GEOLOGICAL CLASSIFICATION
+
 - Explain the possible geological formation.
 - If Igneous, discuss possible intrusive or extrusive origin.
 - If Sedimentary, discuss possible sedimentary processes.
 - If Metamorphic, discuss possible metamorphic processes.
 
 6. FINAL GEOLOGICAL CONCLUSION
+
 - Give the most likely identification.
 - Summarize the strongest supporting criteria.
 - State the level of certainty qualitatively.
 
 7. RECOMMENDATIONS
+
 - Suggest useful additional observations or laboratory tests.
 - Explain what would help confirm the identification.
 
@@ -1000,7 +1064,7 @@ vocabulary. Make the analysis understandable to a geology student.
                 )
 
                 # ----------------------------------
-                # STEP 4: DISPLAY COMPLETE RESULTS
+                # STEP 4: DISPLAY RESULT
                 # ----------------------------------
 
                 if response.text:
@@ -1009,15 +1073,22 @@ vocabulary. Make the analysis understandable to a geology student.
                         "Rock analysis completed successfully!"
                     )
 
-                    # Save analysis in current session history
+                    # Save in session history
+
                     st.session_state.analysis_history.append({
+
                         "Date": datetime.now().strftime(
                             "%Y-%m-%d %H:%M"
                         ),
+
                         "Rock family": str(knn_prediction),
+
                         "Image": uploaded_file.name,
+
                         "Criteria": criteria.copy(),
+
                         "Analysis": response.text
+
                     })
 
                     st.markdown("---")
@@ -1030,23 +1101,38 @@ vocabulary. Make the analysis understandable to a geology student.
                         response.text
                     )
 
-                    # PDF EXPORT
+                    # ----------------------------------
+                    # STEP 5: CREATE PDF
+                    # ----------------------------------
+
                     pdf_file = create_geological_pdf(
+
                         image_bytes=image_bytes,
+
                         criteria=criteria,
+
                         prediction=knn_prediction,
+
                         confidence=confidence,
+
                         analysis=response.text
+
                     )
 
                     st.write("")
 
                     st.download_button(
+
                         label="DOWNLOAD GEOLOGICAL REPORT PDF",
+
                         data=pdf_file,
+
                         file_name="AESSS_Geological_Analysis_Report.pdf",
+
                         mime="application/pdf",
+
                         use_container_width=True
+
                     )
 
                 else:
@@ -1056,8 +1142,9 @@ vocabulary. Make the analysis understandable to a geology student.
                         "Please try again."
                     )
 
+
             # ----------------------------------
-            # SHOW REAL ERROR FOR DEBUGGING
+            # DEBUGGING: SHOW REAL ERROR
             # ----------------------------------
 
             except KeyError as e:
@@ -1070,15 +1157,16 @@ vocabulary. Make the analysis understandable to a geology student.
 
             except Exception as e:
 
-                st.error("ANALYSIS ERROR")
+                st.error(
+                    "ANALYSIS ERROR"
+                )
 
-                # This displays the exact error and traceback
                 st.exception(e)
 
 
-# ==========================================
-# ANALYSIS HISTORY, STATISTICS AND CSV EXPORT
-# ==========================================
+# ==================================================
+# 11. ANALYSIS HISTORY AND STATISTICS
+# ==================================================
 
 st.markdown("---")
 
@@ -1093,6 +1181,7 @@ if history:
     total_analyses = len(history)
 
     family_counts = {
+
         "Igneous": sum(
             1 for item in history
             if item["Rock family"] == "Igneous"
@@ -1107,9 +1196,12 @@ if history:
             1 for item in history
             if item["Rock family"] == "Metamorphic"
         )
+
     }
 
-    st.markdown("### STATISTICS")
+    st.markdown(
+        "### STATISTICS"
+    )
 
     stat1, stat2, stat3, stat4 = st.columns(4)
 
@@ -1133,17 +1225,25 @@ if history:
         family_counts["Metamorphic"]
     )
 
+    # HISTORY TABLE
+
     st.markdown(
         "### PREVIOUS ANALYSES"
     )
 
     history_table = [
+
         {
             "Date": item["Date"],
+
             "Rock family": item["Rock family"],
+
             "Image": item["Image"]
+
         }
+
         for item in reversed(history)
+
     ]
 
     st.dataframe(
@@ -1152,15 +1252,24 @@ if history:
         hide_index=True
     )
 
+    # ----------------------------------
     # CSV EXPORT
+    # ----------------------------------
+
     csv_buffer = io.StringIO()
 
     csv_fields = [
+
         "Date",
+
         "Rock family",
+
         "Image",
+
         "Criteria",
+
         "Analysis"
+
     ]
 
     writer = csv.DictWriter(
@@ -1173,8 +1282,11 @@ if history:
     for item in history:
 
         writer.writerow({
+
             "Date": item["Date"],
+
             "Rock family": item["Rock family"],
+
             "Image": item["Image"],
 
             "Criteria": " | ".join(
@@ -1183,14 +1295,21 @@ if history:
             ),
 
             "Analysis": item["Analysis"]
+
         })
 
     st.download_button(
+
         label="DOWNLOAD ANALYSIS HISTORY (CSV)",
+
         data="\ufeff" + csv_buffer.getvalue(),
+
         file_name="AESSS_Analysis_History.csv",
+
         mime="text/csv",
+
         use_container_width=True
+
     )
 
 else:
@@ -1200,9 +1319,9 @@ else:
     )
 
 
-# ==========================================
-# FOOTER
-# ==========================================
+# ==================================================
+# 12. FOOTER
+# ==================================================
 
 st.markdown("---")
 
@@ -1212,9 +1331,14 @@ st.markdown("""
     padding:15px;
     color:#111111;
 ">
+
     <h3>AESSS</h3>
+
     <p><b>Academic Project</b></p>
+
     <p>Realized by: Abdeljalil Echiadmi</p>
+
     <p>AI-Assisted Rock Classification</p>
+
 </div>
 """, unsafe_allow_html=True)
